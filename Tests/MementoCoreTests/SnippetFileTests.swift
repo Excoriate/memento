@@ -60,7 +60,10 @@ final class SnippetFileTests: XCTestCase {
       item["previousBodies"] = history
       let bytes = try JSONSerialization.data(withJSONObject: ["version": 1, "snippets": [item]])
       try bytes.write(to: url)
-      XCTAssertThrowsError(try SnippetFile(url: url).load())
+      XCTAssertThrowsError(try SnippetFile(url: url).load()) { error in
+        XCTAssertTrue(error.localizedDescription.contains("invalid version history"))
+        XCTAssertTrue(error.localizedDescription.contains("backup"))
+      }
       XCTAssertEqual(try Data(contentsOf: url), bytes)
     }
   }

@@ -16,6 +16,8 @@ final class OrganizationTests: XCTestCase {
     XCTAssertTrue(Organization.contains(child, in: "Work"))
     XCTAssertTrue(Organization.contains(child, in: "Work/Tools/Git"))
     XCTAssertFalse(Organization.contains(sibling, in: "Work"))
+    XCTAssertFalse(Organization.contains(child, in: " / "))
+    XCTAssertFalse(Organization.contains(Snippet(title: "Root", body: ""), in: "Work"))
   }
 
   func testMoveAndLiftSubtreePreserveIdentityAndUnrelatedSiblings() {

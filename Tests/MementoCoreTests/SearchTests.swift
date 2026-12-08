@@ -20,6 +20,15 @@ final class SearchTests: XCTestCase {
     )
   }
 
+  func testPinsBreakEqualSearchScoresWithoutReorderingOtherMatches() {
+    let ordinary = Snippet(title: "Review", body: "first")
+    let pinned = Snippet(title: "Review", body: "second", pinned: true)
+    let alsoPinned = Snippet(title: "Review", body: "third", pinned: true)
+    XCTAssertEqual(
+      Search.results([ordinary, pinned, alsoPinned], query: "review"),
+      [pinned, alsoPinned, ordinary])
+  }
+
   func testInitialsBeatScatteredLettersAndIncludeCamelCase() {
     let scattered = Snippet(title: "Parser", body: "")
     let words = Snippet(title: "Pull Request Review", body: "")
