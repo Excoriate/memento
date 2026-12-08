@@ -1,13 +1,18 @@
 import Sparkle
 import SwiftUI
 
-@MainActor final class Session: NSObject, NSApplicationDelegate {
+@MainActor final class Session: NSObject, NSApplicationDelegate, ObservableObject {
+  @Published var settingsTab = "general"
   let library = Library(preferences: .standard)
   lazy var sync = GitHubSync(library: library)
   private let hotKey = HotKey()
   private lazy var panel = QuickPanel()
-  private(set) var updates: SPUStandardUpdaterController?
+  @Published private(set) var updates: SPUStandardUpdaterController?
   func applicationDidFinishLaunching(_ notification: Notification) {
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(reloadLibrary),
+      name: Notification.Name("io.github.excoriate.Memento.libraryChanged"), object: nil,
+      suspensionBehavior: .deliverImmediately)
     guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
     updates = SPUStandardUpdaterController(
       startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
@@ -44,7 +49,12 @@ import SwiftUI
     alert.addButton(withTitle: "Discard and quit")
     return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
   }
-  func toggle() { panel.toggle(library) }
+  @objc private func reloadLibrary(_ notification: Notification) { library.refreshFromDisk() }
+  func applicationDidBecomeActive(_ notification: Notification) { library.refreshFromDisk() }
+  func toggle() {
+    library.refreshFromDisk()
+    panel.toggle(library)
+  }
   func register(_ shortcut: Shortcut) {
     do {
       let data = try JSONEncoder().encode(shortcut)
@@ -74,7 +84,10 @@ import SwiftUI
     openWindow(id: "library")
     CommandPanel.show(
       library: session.library, quickCopy: session.toggle, settings: { openSettings() },
-      importFolder: importFolder, updates: session.checkUpdates)
+      agents: {
+        session.settingsTab = "agents"
+        openSettings()
+      }, importFolder: importFolder, updates: session.checkUpdates)
   }
   var body: some Scene {
     Window("Memento", id: "library") {
@@ -118,49 +131,7 @@ import SwiftUI
         }
       }
     Settings {
-      TabView {
-        Form {
-          Section {
-            LabeledContent("Global shortcut") {
-              ShortcutRecorder(shortcut: session.library.activeShortcut, onChange: session.register)
-            }
-            if let error = session.library.shortcutError { Text(error).foregroundStyle(.red) }
-            Button("Restore Option–Space") { session.register(.standard) }
-          } header: {
-            Text("Quick Copy")
-          } footer: {
-            Text(
-              "Open Quick Copy from any app. Use ↑ and ↓ to select, Return to copy, then ⌘V to paste."
-            )
-          }
-          Section {
-            Button("Show snippets in Finder") {
-              NSWorkspace.shared.activateFileViewerSelecting([
-                URL.applicationSupportDirectory.appending(path: "Memento/snippets.json")
-              ])
-            }
-          } header: {
-            Text("Library")
-          } footer: {
-            Text("Snippets are stored as plain text on this Mac.")
-          }
-          Section("Updates") {
-            if let updates = session.updates {
-              Toggle(
-                "Automatically check for updates",
-                isOn: Binding(
-                  get: { updates.updater.automaticallyChecksForUpdates },
-                  set: { updates.updater.automaticallyChecksForUpdates = $0 }))
-              Button("Check for Updates…", action: session.checkUpdates)
-            } else {
-              Text("This build uses manual updates.")
-            }
-          }
-        }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
-        SyncSettings(sync: session.sync).tabItem {
-          Label("GitHub", systemImage: "arrow.triangle.2.circlepath")
-        }
-      }.frame(width: 510, height: 470)
+      PreferencesView(session: session)
     }
     MenuBarExtra {
       Button(
@@ -187,5 +158,55 @@ import SwiftUI
         systemImage: session.library.copied == nil
           ? "rectangle.stack.fill" : "checkmark.circle.fill")
     }
+  }
+}
+
+private struct PreferencesView: View {
+  @ObservedObject var session: Session
+  var body: some View {
+    TabView(selection: $session.settingsTab) {
+      Form {
+        Section {
+          LabeledContent("Global shortcut") {
+            ShortcutRecorder(shortcut: session.library.activeShortcut, onChange: session.register)
+          }
+          if let error = session.library.shortcutError { Text(error).foregroundStyle(.red) }
+          Button("Restore Option–Space") { session.register(.standard) }
+        } header: {
+          Text("Quick Copy")
+        } footer: {
+          Text(
+            "Open Quick Copy from any app. Use ↑ and ↓ to select, Return to copy, then ⌘V to paste."
+          )
+        }
+        Section {
+          Button("Show snippets in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([
+              URL.applicationSupportDirectory.appending(path: "Memento/snippets.json")
+            ])
+          }
+        } header: {
+          Text("Library")
+        } footer: {
+          Text("Snippets are stored as plain text on this Mac.")
+        }
+        Section("Updates") {
+          if let updates = session.updates {
+            Toggle(
+              "Automatically check for updates",
+              isOn: Binding(
+                get: { updates.updater.automaticallyChecksForUpdates },
+                set: { updates.updater.automaticallyChecksForUpdates = $0 }))
+            Button("Check for Updates…", action: session.checkUpdates)
+          } else {
+            Text("This build uses manual updates.")
+          }
+        }
+      }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+      AgentSettings().tabItem { Label("Agents", systemImage: "terminal") }.tag("agents")
+      SyncSettings(sync: session.sync).tabItem {
+        Label("GitHub", systemImage: "arrow.triangle.2.circlepath")
+      }.tag("github")
+    }.frame(width: 530, height: 520)
   }
 }

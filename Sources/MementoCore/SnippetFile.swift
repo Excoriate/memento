@@ -4,12 +4,16 @@ import Foundation
 /// One editing session per instance. A new session can only create a missing file
 /// until it loads the existing library and adopts those exact bytes as its baseline.
 public final class SnippetFile {
+  private let requestedURL: URL
   private let url: URL
   private var baseline: Data?
   public private(set) var folders: [String] = []
 
   public init(url: URL) {
-    self.url = url
+    requestedURL = url
+    // Resolve once so both the stable writer lock and atomic rename use the
+    // same physical target, including when another process uses its real path.
+    self.url = url.resolvingSymlinksInPath()
   }
 
   private struct Library: Codable {
@@ -43,7 +47,7 @@ public final class SnippetFile {
   }
 
   private enum FileError: LocalizedError {
-    case unsupportedVersion, duplicateIDs, invalidHistory, changed
+    case unsupportedVersion, duplicateIDs, invalidHistory, changed, lossy
 
     var errorDescription: String? {
       switch self {
@@ -51,13 +55,25 @@ public final class SnippetFile {
       case .invalidHistory:
         "A snippet has invalid version history. Check the library or restore a backup."
       case .changed:
-        "The library changed on disk. Copy any unsaved text, reopen Memento, and apply your changes again."
+        "The library changed on disk. Refresh the library and try again."
+      case .lossy:
+        "The library contains data this version cannot preserve. Check the file or update Memento."
       case .duplicateIDs: "Multiple snippets in the library have the same identifier."
       }
     }
   }
 
   private func readBytes() throws -> Data? {
+    // Foundation leaves dangling links unresolved. Treating one as first launch
+    // would replace the link itself when the library is created.
+    if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
+      throw CocoaError(
+        .fileReadUnknown,
+        userInfo: [
+          NSLocalizedDescriptionKey:
+            "The library link is broken or changed. Check its destination and reopen Memento."
+        ])
+    }
     do {
       return try Data(contentsOf: url)
     } catch CocoaError.fileReadNoSuchFile {
@@ -72,20 +88,63 @@ public final class SnippetFile {
       baseline = nil
       return nil
     }
-    let library = try Self.decodeLibrary(data)
-    baseline = data
-    folders = library.folders
-    return library.items
+    return try adopt(data)
   }
 
   public static func decode(_ data: Data) throws -> [Snippet] {
     try decodeLibrary(data).items
   }
 
+  /// A missing or unreadable replacement must never become the new write baseline.
+  public func reloadIfChanged() throws -> [Snippet]? {
+    guard let data = try readBytes() else { throw CocoaError(.fileReadNoSuchFile) }
+    guard data != baseline else { return nil }
+    return try adopt(data)
+  }
+
+  private func adopt(_ data: Data) throws -> [Snippet] {
+    let library = try Self.decodeLibrary(data)
+    baseline = data
+    folders = library.folders
+    return library.items
+  }
+
   public static func decodeLibrary(_ data: Data) throws -> (items: [Snippet], folders: [String]) {
     let library = try JSONDecoder().decode(Library.self, from: data)
     try library.validate()
-    return (library.snippets, Organization.folderPaths(library.folders ?? []))
+    let folders = Organization.folderPaths(library.folders ?? [])
+    // Codable silently drops unknown fields. Check before adopting any local,
+    // backup or remote bytes that a later save might replace.
+    let encoded = try encode(library.snippets, folders: folders)
+    let original = try JSONSerialization.jsonObject(with: data) as? NSDictionary
+    let rewritten = try JSONSerialization.jsonObject(with: encoded) as? NSDictionary
+    guard let original, original == rewritten || legacyEquivalent(original) == rewritten else {
+      throw FileError.lossy
+    }
+    return (library.snippets, folders)
+  }
+
+  // Optional nulls and UUID letter case have the same decoded meaning in legacy
+  // files. Normalize only those known fields so even an unknown null is protected.
+  private static func legacyEquivalent(_ document: NSDictionary) -> NSDictionary {
+    guard var result = document as? [String: Any], result["version"] as? Int == 1,
+      var rows = result["snippets"] as? [[String: Any]]
+    else { return document }
+    for i in rows.indices {
+      for key in ["folder", "icon", "fileExtension", "note", "previousBodies"]
+      where rows[i][key] is NSNull {
+        rows[i].removeValue(forKey: key)
+      }
+      rows[i]["id"] = (rows[i]["id"] as? String)?.uppercased()
+      if var history = rows[i]["previousBodies"] as? [[String: Any]] {
+        for j in history.indices {
+          history[j]["id"] = (history[j]["id"] as? String)?.uppercased()
+        }
+        rows[i]["previousBodies"] = history
+      }
+    }
+    result["snippets"] = rows
+    return result as NSDictionary
   }
 
   public func loadOrCreate(_ initial: [Snippet]) throws -> [Snippet] {
@@ -110,17 +169,19 @@ public final class SnippetFile {
 
   public func checkExportDestination(_ destination: URL) throws {
     let target = destination.standardizedFileURL.resolvingSymlinksInPath()
-    for reserved in [url, url.appendingPathExtension("lock")] {
-      let path = reserved.standardizedFileURL.resolvingSymlinksInPath()
-      guard target.path.caseInsensitiveCompare(path.path) != .orderedSame else {
-        throw CocoaError(.fileWriteFileExists)
+    for library in [requestedURL, url] {
+      for reserved in [library, library.appendingPathExtension("lock")] {
+        let path = reserved.standardizedFileURL.resolvingSymlinksInPath()
+        guard target.path.caseInsensitiveCompare(path.path) != .orderedSame else {
+          throw CocoaError(.fileWriteFileExists)
+        }
       }
     }
   }
 
   public func export(_ items: [Snippet], to destination: URL) throws {
     try checkExportDestination(destination)
-    try Self.encode(items, folders: folders).write(to: destination, options: .atomic)
+    try Self.writePrivate(Self.encode(items, folders: folders), to: destination)
   }
 
   static func validate(_ items: [Snippet]) throws {
@@ -137,9 +198,31 @@ public final class SnippetFile {
 
   private func replace(with items: [Snippet], folders: [String] = []) throws {
     let data = try Self.encode(items, folders: folders)
-    try data.write(to: url, options: .atomic)
+    try Self.writePrivate(data, to: url)
     baseline = data
     self.folders = Organization.folderPaths(folders)
+  }
+
+  /// Keep private bytes owner-only even before the atomic rename in a shared directory.
+  public static func writePrivate(_ data: Data, to destination: URL) throws {
+    let directory = destination.deletingLastPathComponent()
+    var template = Array(directory.appendingPathComponent(".memento.XXXXXX").path.utf8CString)
+    let fd = mkstemp(&template)
+    guard fd >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    do {
+      guard fchmod(fd, 0o600) == 0 else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+      try handle.write(contentsOf: data)
+      try handle.close()
+      guard rename(template, destination.path) == 0 else {
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+      }
+    } catch {
+      unlink(template)
+      throw error
+    }
   }
 
   public static func withWriterLock<T>(at url: URL, _ operation: () throws -> T) throws -> T {

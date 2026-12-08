@@ -53,7 +53,7 @@ import MementoCore
     let bytes = try JSONEncoder().encode(next)
     try withCurrentConnection {
       if let token { try SyncCredential.save(token, for: next.repository.id) }
-      do { try bytes.write(to: file, options: .atomic) } catch {
+      do { try SnippetFile.writePrivate(bytes, to: file) } catch {
         if token != nil { try SyncCredential.remove(next.repository.id) }
         throw error
       }
@@ -132,17 +132,7 @@ import MementoCore
 
   // Refuse to overwrite fields written by a newer client that this build would discard.
   static func readLibrary(_ bytes: Data) throws -> (items: [Snippet], folders: [String]) {
-    let library = try SnippetFile.decodeLibrary(bytes)
-    let original = try JSONSerialization.jsonObject(with: bytes) as? NSDictionary
-    let encoded =
-      try JSONSerialization.jsonObject(
-        with: SnippetFile.encode(library.items, folders: library.folders)) as? NSDictionary
-    guard let original, original == encoded else {
-      throw Problem(
-        "The GitHub file contains data this version cannot preserve. Check the file or update Memento."
-      )
-    }
-    return library
+    try SnippetFile.decodeLibrary(bytes)
   }
 
   func exchange(using api: GitHubAPI, background: Bool) async throws {
@@ -166,6 +156,9 @@ import MementoCore
     let (remote, remoteFolders) = try remoteFile.map { try Self.readLibrary($0.data) } ?? ([], [])
     guard library.editing == nil, library.deleting == nil else {
       throw Problem("Finish editing or deleting the snippet, then sync again.")
+    }
+    guard library.refreshFromDisk() else {
+      throw Problem(library.error ?? "Could not refresh the library.")
     }
     let local = library.items
     let localFolders = library.savedFolders
@@ -205,6 +198,11 @@ import MementoCore
       alert.addButton(withTitle: "Apply deletions")
       guard alert.runModal() == .alertSecondButtonReturn else { return }
     }
+    // Modal review runs a nested event loop. A notification can advance the
+    // file baseline while the merge still refers to the previous snapshot.
+    guard library.editing == nil, library.deleting == nil,
+      try SnippetFile.encode(library.items, folders: library.savedFolders) == localBytes
+    else { throw Problem("The library changed during review. Sync again.") }
     try withCurrentConnection { try library.file.checkUnchanged() }
     let data = try SnippetFile.encode(merged, folders: folders)
     if localBytes != data {
@@ -231,6 +229,9 @@ import MementoCore
     state.baseFolders = folders
     state.lastSync = .now
     try persist(state)
+    guard library.refreshFromDisk() else {
+      throw Problem(library.error ?? "Could not refresh the library.")
+    }
     failed = false
     message =
       try SnippetFile.encode(library.items, folders: library.savedFolders) == data

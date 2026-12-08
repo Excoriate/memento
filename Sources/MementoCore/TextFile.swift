@@ -40,7 +40,7 @@ public enum TextFile {
     return try decode(bytes, named: url)
   }
 
-  private static func decode(_ bytes: Data, named url: URL) throws -> Snippet {
+  public static func decode(_ bytes: Data, named url: URL) throws -> Snippet {
     try validate(bytes)
     // Keep an initial BOM as content. Reject any lossy UTF-8 repairs on macOS 14.
     let body = String(decoding: bytes, as: UTF8.self)

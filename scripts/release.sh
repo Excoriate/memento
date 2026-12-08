@@ -62,6 +62,7 @@ fi
 
 # Keep notarized installations off the ad hoc update channel.
 plutil -remove SUFeedURL "$app/Contents/Info.plist"
+codesign -f --sign "$identity" --options runtime --timestamp "$app/Contents/Helpers/memento"
 # Hardened library validation requires the framework to share our Team ID.
 codesign -f --sign "$identity" --options runtime --timestamp "$app/Contents/Frameworks/Sparkle.framework"
 codesign -f --sign "$identity" --options runtime --timestamp "$app"

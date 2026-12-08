@@ -3,7 +3,7 @@ import MementoCore
 import SwiftUI
 
 struct PaletteCommand: Identifiable {
-  enum AppAction: Hashable { case quickCopy, settings, importFolder, updates }
+  enum AppAction: Hashable { case quickCopy, settings, agents, importFolder, updates }
 
   enum ID: Hashable {
     case newSnippet, newFolder, all, pinned
@@ -57,6 +57,7 @@ struct PaletteCommand: Identifiable {
       Self(id: .all, title: "Show All Snippets", symbol: "tray"),
       Self(id: .pinned, title: "Show Pinned Snippets", symbol: "pin"),
       Self(id: .app(.settings), title: "Settings", symbol: "gearshape", hint: "⌘,"),
+      Self(id: .app(.agents), title: "Set Up AI Agents and CLI", symbol: "terminal"),
       Self(id: .app(.updates), title: "Check for Updates", symbol: "arrow.triangle.2.circlepath"),
     ]
     rows += library.folders.map {
@@ -103,7 +104,8 @@ struct PaletteCommand: Identifiable {
 
   static func show(
     library: Library, quickCopy: @escaping () -> Void,
-    settings: @escaping () -> Void, importFolder: @escaping () -> Void,
+    settings: @escaping () -> Void, agents: @escaping () -> Void,
+    importFolder: @escaping () -> Void,
     updates: @escaping () -> Void
   ) {
     let panel = shared
@@ -124,6 +126,7 @@ struct PaletteCommand: Identifiable {
         switch action {
         case .quickCopy: quickCopy()
         case .settings: settings()
+        case .agents: agents()
         case .importFolder: importFolder()
         case .updates: updates()
         }

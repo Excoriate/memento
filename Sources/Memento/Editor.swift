@@ -119,8 +119,7 @@ struct Editor: View {
         Toggle("Pinned", isOn: $draft.pinned)
         Spacer()
         Button("Cancel") {
-          if draft != library.editing
-            || library.editing?.body.utf8.elementsEqual(draft.body.utf8) != true
+          if !Library.identical(draft, library.editing)
             || tags != TagDraft(draft.tags)
           {
             discard = true
@@ -128,11 +127,16 @@ struct Editor: View {
             library.editing = nil
           }
         }.keyboardShortcut(.cancelAction)
-        Button("Save") {
+        let conflict = library.draftConflict
+        if conflict {
+          Text("Changed or removed elsewhere. Save a separate copy to keep your draft.")
+            .font(.callout).foregroundStyle(.secondary)
+        }
+        Button(conflict ? "Save as Copy" : "Save") {
           draft.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
           draft.tags = tags.saved
           draft.folder = Organization.folder(draft.folder ?? "")
-          library.save(draft)
+          if conflict { library.saveDraftCopy(draft) } else { library.save(draft) }
         }.keyboardShortcut("s").buttonStyle(.borderedProminent)
           .disabled(
             draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

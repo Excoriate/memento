@@ -109,7 +109,7 @@ struct LibraryView: View {
           ForEach(rows) { row in
             Row(item: row, query: library.query).tag(row.id).contextMenu {
               Button("Copy") { _ = library.copy(row) }
-              Button("Edit…") { library.editing = row }
+              Button("Edit…") { library.edit(id: row.id) }
               Button(row.pinned ? "Unpin" : "Pin") { library.pin(row) }
               Divider()
               Button("Delete…", role: .destructive) { library.deleting = row }
@@ -199,7 +199,7 @@ struct LibraryView: View {
               Label(item.pinned ? "Unpin" : "Pin", systemImage: item.pinned ? "pin.fill" : "pin")
             }.help(item.pinned ? "Unpin" : "Pin")
             Button {
-              library.editing = item
+              library.edit(id: item.id)
             } label: {
               Label("Edit", systemImage: "square.and.pencil")
             }.keyboardShortcut("e").help("Edit (⌘E)")
@@ -234,7 +234,7 @@ struct LibraryView: View {
       presenting: library.deleting
     ) { target in
       Button("Delete", role: .destructive) {
-        _ = library.store(library.items.filter { $0.id != target.id })
+        library.deleteIfUnchanged(target)
       }
       Button("Cancel", role: .cancel) {}
     } message: { target in

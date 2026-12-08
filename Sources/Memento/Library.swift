@@ -48,7 +48,25 @@ import SwiftUI
     pinnedOnly = false
   }
   var pinnedOnly = false
-  var editing: Snippet?
+  // The editor owns its draft. Remember the saved version it started from even as
+  // notifications advance the library's disk baseline underneath the open sheet.
+  private var original: Snippet?
+  var editing: Snippet? {
+    didSet {
+      if editing?.id != oldValue?.id {
+        original = items.first { $0.id == editing?.id }
+        draftConflict = false
+      }
+    }
+  }
+
+  static func identical(_ lhs: Snippet?, _ rhs: Snippet?) -> Bool {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    do { return try encoder.encode(lhs) == encoder.encode(rhs) } catch { return false }
+  }
+
+  private(set) var draftConflict = false
   var deleting: Snippet?
   var error: String?
   var blocked = false
@@ -95,17 +113,43 @@ import SwiftUI
     let rows = results
     return rows.first { $0.id == selected } ?? rows.first
   }
+  private func adopt(_ next: [Snippet]) {
+    savedFolders = file.folders
+    items = next
+    if let editing {
+      draftConflict = !Self.identical(original, next.first { $0.id == editing.id })
+    }
+    directShortcuts.keepOnly(Set(next.map(\.id)))
+    copied = nil
+    let activeKeys = Set(selectedTags.map(Organization.tagKey))
+    selectedTags = Set(tags.filter { activeKeys.contains(Organization.tagKey($0)) })
+    if let folder, !folders.contains(folder) { self.folder = nil }
+  }
+
+  @discardableResult func refreshFromDisk() -> Bool {
+    guard !blocked else { return false }
+    do {
+      if let next = try file.reloadIfChanged() { adopt(next) }
+      return true
+    } catch {
+      self.error = "Couldn’t refresh the library. \(error.localizedDescription)"
+      return false
+    }
+  }
+
+  func deleteIfUnchanged(_ target: Snippet) {
+    guard Self.identical(target, items.first(where: { $0.id == target.id })) else {
+      error = "This snippet changed or was removed. Review it before deleting."
+      return
+    }
+    _ = store(items.filter { $0.id != target.id })
+  }
+
   func store(_ next: [Snippet], folders paths: [String]? = nil) -> Bool {
     guard !blocked else { return false }
     do {
       try file.save(next, folders: paths)
-      savedFolders = file.folders
-      items = next
-      directShortcuts.keepOnly(Set(next.map(\.id)))
-      copied = nil
-      let activeKeys = Set(selectedTags.map(Organization.tagKey))
-      selectedTags = Set(tags.filter { activeKeys.contains(Organization.tagKey($0)) })
-      if let folder, !folders.contains(folder) { self.folder = nil }
+      adopt(next)
       return true
     } catch {
       self.error = "Couldn’t save your changes. \(error.localizedDescription)"
@@ -113,6 +157,13 @@ import SwiftUI
     }
   }
   @discardableResult func save(_ item: Snippet, reveal: Bool = true) -> Bool {
+    if editing?.id == item.id {
+      guard refreshFromDisk() else { return false }
+      guard !draftConflict else {
+        error = "This snippet changed or was removed elsewhere. Save your draft as a copy."
+        return false
+      }
+    }
     var next = items
     if let i = next.firstIndex(where: { $0.id == item.id }) {
       next[i] = item
@@ -128,10 +179,24 @@ import SwiftUI
     }
     return true
   }
+  @discardableResult func saveDraftCopy(_ draft: Snippet) -> Bool {
+    var copy = draft
+    if let original { copy.recordEdit(from: original) }
+    return save(copy.identified(by: UUID()))
+  }
   func pin(_ item: Snippet) {
+    guard Self.identical(item, items.first(where: { $0.id == item.id })) else {
+      error = "This snippet changed or was removed. Review it before changing its pin."
+      return
+    }
     var changed = item
     changed.pinned.toggle()
     save(changed, reveal: false)
+  }
+  // A context menu can outlive the row snapshot that opened it.
+  func edit(id: UUID) {
+    guard refreshFromDisk(), let current = items.first(where: { $0.id == id }) else { return }
+    editing = current
   }
   func newSnippet() {
     editing = Snippet(

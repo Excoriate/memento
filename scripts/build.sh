@@ -26,6 +26,15 @@ cp Sources/Memento/Vendor/* "$app/Contents/Resources/"
 exe="$app/Contents/MacOS/Memento"
 cp "$bin/Memento" "$exe"
 
+cli="$app/Contents/Helpers/memento"
+mkdir -p "$app/Contents/Helpers" "$app/Contents/Resources/skills/memento"
+cp "$bin/memento-cli" "$cli"
+cp skills/memento/SKILL.md "$app/Contents/Resources/skills/memento/"
+xcrun strip -S "$cli"
+codesign -f --sign - --timestamp=none "$cli"
+python3 scripts/test_cli.py "$app"
+
+
 sparkle=.build/artifacts/sparkle/Sparkle
 framework="$app/Contents/Frameworks/Sparkle.framework"
 ditto "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
@@ -43,6 +52,8 @@ done <<< "$paths"
 install_name_tool "${changes[@]}" "$exe"
 
 if [[ $# == 2 ]]; then
+  lipo "$cli" -verify_arch arm64
+  lipo "$cli" -verify_arch x86_64
   lipo "$exe" -verify_arch arm64
   lipo "$exe" -verify_arch x86_64
   lipo "$framework/Sparkle" -verify_arch arm64
