@@ -4,25 +4,27 @@ Use a clean checkout of the commit you intend to tag. Set the marketing version 
 
 ## Build the public disk image
 
-Run this from the repository root on a Mac. No Apple account or certificate is needed. Run one test suite at a time in each login session because the shortcut tests register system-wide keys.
+Run this from the repository root on a Mac. No Apple account or certificate is needed. Publishing updates does require the original Sparkle Ed25519 signing key in the login Keychain under account `io.github.excoriate.Memento`. Keep an encrypted backup outside this repository. On a replacement machine, restore that key using Sparkle’s [publishing instructions](https://sparkle-project.org/documentation/publishing/). Generating a replacement key would strand existing installations. Ordinary builds and tests need no private key.
+
+To check the public key, run `swift package resolve` and then `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account io.github.excoriate.Memento -p`. Compare it with `SUPublicEDKey` in the previous release and the new plist. Run one test suite at a time in each login session because the shortcut tests register system-wide keys.
 
 ```sh
 bash scripts/release.sh --adhoc
 ```
 
-The script runs the tests, builds both architectures, applies an ad hoc signature and creates a compressed read-only image. It mounts the image, checks the Applications link and Finder layout file, compares the bundled files with the originals and verifies the signature and both architectures. Use only the `assets/` directory printed after success.
+The script runs the tests, builds both architectures, applies an ad hoc signature and creates a compressed read-only image. It mounts the image, checks the Applications link and Finder layout file, compares the bundled files with the originals and verifies the signature and both architectures. Sparkle then signs the final image and the XML update feed. The script verifies both signatures, the public key, the version, the minimum system version, the download size and the versioned download URL. Use only the `assets/` directory printed after success. Editing the XML or rebuilding the image invalidates that pairing.
 
 The ad hoc signature provides no verified publisher identity or Apple notarization. State that in the release notes and link to the [first-open instructions](README.md#install). Managed Macs may prevent installation.
 
 ## Publish and test the download
 
-1. Prepare a draft GitHub Release for `v<marketing-version>` at the tested SHA. Attach **Memento.dmg** and **Memento.dmg.sha256** from the same run. Keep these names stable for download links. Record the SHA-256 digest in the release notes. Disk image metadata can vary between builds. Keep this exact image through publication.
-2. From the repository, use authenticated GitHub CLI access to download the draft to an empty directory. For example, run `gh release download v0.1.0 --pattern 'Memento.dmg*' --dir draft`. Inside that directory run `shasum -a 256 -c Memento.dmg.sha256`. Compare the digest with the original release record too. Stop on any mismatch.
+1. Prepare a draft GitHub Release for `v<marketing-version>` at the tested SHA. Attach **Memento.dmg**, **Memento.dmg.sha256** and **appcast.xml** from the same run. Keep these names stable for download links. Record the SHA-256 digest in the release notes. Disk image metadata can vary between builds. Keep this exact image through publication.
+2. From the repository, use authenticated GitHub CLI access to download the draft to an empty directory. For example, run `gh release download v0.2.0 --pattern 'Memento.dmg*' --pattern appcast.xml --dir draft`. Inside that directory run `shasum -a 256 -c Memento.dmg.sha256`. Compare the digest with the original release record too. From the checkout run `python3 scripts/verify_update.py Resources/Info.plist draft`. Stop on any mismatch.
 3. On the available Mac, mount the downloaded image, copy Memento to a fresh install location, eject the image and launch that copy. Confirm the running path so an older installation cannot pass this check. Save a JavaScript snippet, check highlighting, search and copy it, then reopen the app and check persistence. For upgrades, check existing snippets survive replacement.
-4. Publish the tested draft. Download both public assets without credentials via the release links into another empty directory. Repeat the digest and installation checks. Report the exact OS, architecture and scenarios tested, including any gaps for fresh Macs, managed devices and browser quarantine.
+4. Publish the tested draft as the latest stable release. Download all three public assets without credentials into another empty directory. Use the [latest feed URL](https://github.com/Excoriate/memento/releases/latest/download/appcast.xml) and the version-specific image URL inside it. Repeat the digest, feed and installation checks. From an older Sparkle-enabled installation, choose **Check for Updates**, install, relaunch and verify the build number and saved snippets. Check again to confirm there is no newer build. Users on releases without Sparkle need one manual upgrade. The feed URL will fail until the first release with an appcast becomes latest. Report the exact OS, architecture and scenarios tested, including any gaps for fresh Macs, managed devices and browser quarantine.
 5. For additional first-launch coverage, download in a browser on a clean Mac, drag Memento to Applications in Finder and leave quarantine intact. Follow the [installation guide](README.md#install) if macOS asks for approval. A command-line download may omit quarantine and cannot establish this experience.
 
-If a regression reaches users, restore the previous verified release as latest when available, warn affected users and ship a new version. Keep published files immutable.
+If a regression reaches users, restore the previous verified release as latest when available, warn affected users and ship a new version. Keep published files immutable. Changing the latest release cannot downgrade installed copies. Ship the fix with a higher build number.
 
 ## Exercise the installed build
 
@@ -45,7 +47,7 @@ export MEMENTO_SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)'
 bash scripts/release.sh
 ```
 
-This path signs with hardened runtime and a secure timestamp. It waits for Apple to accept the submission, staples the ticket and checks the extracted final archive with Gatekeeper. Keep the receipt and review `notary-log.json` for warnings. If interrupted, check the submission before retrying.
+This path removes the ad hoc feed from the ZIP so an update cannot silently replace a notarized installation with an ad hoc build. ZIP users upgrade manually. The script signs with hardened runtime and a secure timestamp. It waits for Apple to accept the submission, staples the ticket and checks the extracted final archive with Gatekeeper. Keep the receipt and review `notary-log.json` for warnings. If interrupted, check the submission before retrying.
 
 ```sh
 xcrun notarytool history --keychain-profile memento-notary

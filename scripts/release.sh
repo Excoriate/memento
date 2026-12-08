@@ -14,7 +14,7 @@ fi
 mkdir -p .build
 stage=$(mktemp -d "$PWD/.build/release.XXXXXXXX")
 echo "Release workspace: $stage"
-swift test
+swift test --disable-automatic-resolution
 bash scripts/build.sh --universal "$stage"
 repo=$PWD
 cd "$stage"
@@ -24,7 +24,7 @@ if [[ $identity == - ]]; then
   # The linker debug map embeds absolute checkout paths. Strip it before signing.
   xcrun strip -S "$app/Contents/MacOS/Memento"
   codesign -f --sign - --timestamp=none "$app"
-  codesign --verify --strict --all-architectures "$app"
+  codesign --verify --deep --strict --all-architectures "$app"
 
   mkdir image candidate mounted
   mv "$app" image/
@@ -38,8 +38,8 @@ if [[ $identity == - ]]; then
   trap 'hdiutil detach "$stage/mounted"' EXIT
   [[ $(readlink mounted/Applications) == /Applications ]]
   cmp image/.DS_Store mounted/.DS_Store
-  diff -r "image/$app" "mounted/$app"
-  codesign --verify --strict --all-architectures "mounted/$app"
+  diff -r --no-dereference "image/$app" "mounted/$app"
+  codesign --verify --deep --strict --all-architectures "mounted/$app"
   lipo "mounted/$app/Contents/MacOS/Memento" -verify_arch arm64
   lipo "mounted/$app/Contents/MacOS/Memento" -verify_arch x86_64
   hdiutil detach "$stage/mounted"
@@ -47,13 +47,25 @@ if [[ $identity == - ]]; then
 
   (cd candidate && shasum -a 256 Memento.dmg > Memento.dmg.sha256 &&
     shasum -a 256 -c Memento.dmg.sha256)
+  # Sign the final bytes. A versioned URL keeps cached feeds tied to their DMG.
+  info="image/$app/Contents/Info.plist"
+  version=$(plutil -extract CFBundleShortVersionString raw "$info")
+  "$repo/.build/artifacts/sparkle/Sparkle/bin/generate_appcast" \
+    --account io.github.excoriate.Memento \
+    --download-url-prefix "https://github.com/Excoriate/memento/releases/download/v$version/" \
+    "$stage/candidate"
+  python3 "$repo/scripts/verify_update.py" "$info" candidate
   mv candidate assets
   echo "Ad hoc signed, not notarized. Test the download before publishing: $stage/assets"
   exit 0
 fi
 
+# Keep notarized installations off the ad hoc update channel.
+plutil -remove SUFeedURL "$app/Contents/Info.plist"
+# Hardened library validation requires the framework to share our Team ID.
+codesign -f --sign "$identity" --options runtime --timestamp "$app/Contents/Frameworks/Sparkle.framework"
 codesign -f --sign "$identity" --options runtime --timestamp "$app"
-codesign --verify --strict --all-architectures "$app"
+codesign --verify --deep --strict --all-architectures "$app"
 codesign --display --verbose=4 "$app"
 
 ditto -c -k --keepParent "$app" submission.zip
@@ -75,7 +87,7 @@ ditto -c -k --keepParent "$app" candidate/Memento.zip
 ditto -x -k candidate/Memento.zip extracted
 installed="$stage/extracted/Memento.app"
 cmp "$app/Contents/MacOS/Memento" "$installed/Contents/MacOS/Memento"
-codesign --verify --strict --all-architectures "$installed"
+codesign --verify --deep --strict --all-architectures "$installed"
 xcrun stapler validate "$installed"
 spctl --assess --type execute --verbose=4 "$installed"
 syspolicy_check distribution "$installed"

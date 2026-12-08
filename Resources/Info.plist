@@ -7,8 +7,14 @@
 <key>CFBundleIdentifier</key><string>io.github.excoriate.Memento</string>
 <key>CFBundleIconFile</key><string>Memento</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>3</string>
+<key>SUFeedURL</key><string>https://github.com/Excoriate/memento/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>/umuLCczLzt49CNs7YV+Es8tfAQA6QTS/UYnk22mCMQ=</string>
+<key>SUSignedFeedFailureExpirationInterval</key><real>0</real>
+<key>SURequireSignedFeed</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SUEnableAutomaticChecks</key><false/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
