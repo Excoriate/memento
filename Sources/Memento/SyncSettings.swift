@@ -22,7 +22,7 @@ struct SyncSettings: View {
           Toggle(
             "Sync on launch and every five minutes",
             isOn: Binding(
-              get: { sync.automatic }, set: sync.setAutomatic))
+              get: { sync.automatic }, set: { sync.setAutomatic($0) }))
           HStack {
             Button("Disconnect…") { disconnecting = true }
             Spacer()
