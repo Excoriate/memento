@@ -9,6 +9,14 @@ import SwiftUI
   var selectedTags: Set<String> = []
   var folder: String?
   var creatingFolder = false
+  private let preferences: UserDefaults?
+  private(set) var colors: [String: LibraryColor] = [:] {
+    didSet { preferences?.set(colors.mapValues(\.rawValue), forKey: "folderColors") }
+  }
+  func setColor(_ color: LibraryColor?, for folder: String) {
+    colors[folder] = color
+  }
+  func folderColor(_ path: String) -> Color { (colors[path] ?? .orange).color }
   private(set) var savedFolders: [String] = []
   var folders: [String] { Organization.folders(in: items, including: savedFolders) }
 
@@ -28,6 +36,7 @@ import SwiftUI
     let moved = Organization.moveFolder(source, to: destination, in: items)
     guard store(moved, folders: paths) else { return false }
     clearFilters()
+    colors = LibraryColor.moving(colors, from: source, to: destination)
     folder = Organization.folder(destination)
     return true
   }
@@ -49,7 +58,13 @@ import SwiftUI
   var activeShortcut: Shortcut?
   var shortcutError: String?
   let file: SnippetFile
-  init(url: URL = URL.applicationSupportDirectory.appending(path: "Memento/snippets.json")) {
+  init(
+    url: URL = URL.applicationSupportDirectory.appending(path: "Memento/snippets.json"),
+    preferences: UserDefaults? = nil
+  ) {
+    self.preferences = preferences
+    colors = (preferences?.dictionary(forKey: "folderColors") as? [String: String] ?? [:])
+      .compactMapValues(LibraryColor.init(rawValue:))
     file = SnippetFile(url: url)
     do {
       items = try file.loadOrCreate(Self.examples)

@@ -32,10 +32,29 @@ struct Collections: View {
         }.buttonStyle(.plain).disabled(library.blocked)
         ForEach(library.folders, id: \.self) { path in
           let parts = path.split(separator: "/")
-          filter(String(parts.last ?? ""), "folder.fill", library.folder == path, nil) {
+          filter(
+            String(parts.last ?? ""), "folder.fill", library.folder == path, nil,
+            tint: library.folderColor(path)
+          ) {
             library.folder = library.folder == path ? nil : path
           }.padding(.leading, CGFloat(parts.count - 1) * 12).help(path)
             .contextMenu {
+              Menu("Folder Color") {
+                ForEach(LibraryColor.allCases, id: \.self) { shade in
+                  Button {
+                    library.setColor(shade, for: path)
+                  } label: {
+                    Label {
+                      Text(shade.rawValue.capitalized + (library.colors[path] == shade ? " ✓" : ""))
+                    } icon: {
+                      Image(systemName: "circle.fill").symbolRenderingMode(.palette)
+                        .foregroundStyle(shade.color)
+                    }
+                  }
+                }
+                Divider()
+                Button("Reset to Default") { library.setColor(nil, for: path) }
+              }
               Button("Rename or Move Folder…") { rename(path, folder: true) }
               Button("Remove Folder…") {
                 rename(path, folder: true)
@@ -46,7 +65,10 @@ struct Collections: View {
       }
       Section("Tags") {
         ForEach(library.tags, id: \.self) { tag in
-          filter(tag, "number", library.selectedTags.contains(tag), nil) {
+          filter(
+            tag, "number", library.selectedTags.contains(tag), nil,
+            tint: LibraryColor.tag(tag).color
+          ) {
             if !library.selectedTags.insert(tag).inserted { library.selectedTags.remove(tag) }
           }.help("Match all selected tags").contextMenu {
             Button("Rename, merge or remove tag…") { rename(tag, folder: false) }
@@ -92,12 +114,13 @@ struct Collections: View {
     changing = Rename(name: name, folder: folder)
   }
   private func filter(
-    _ title: String, _ symbol: String, _ selected: Bool, _ count: Int?, action: @escaping () -> Void
+    _ title: String, _ symbol: String, _ selected: Bool, _ count: Int?, tint: Color = .secondary,
+    action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack(spacing: 8) {
         Image(systemName: symbol).foregroundStyle(
-          symbol == "folder.fill" ? Color.orange : Color.secondary
+          tint
         ).frame(width: 18)
         Text(title).lineLimit(1)
         Spacer(minLength: 2)
@@ -113,6 +136,7 @@ struct Collections: View {
 struct NewFolder: View {
   let library: Library
   @State private var name = ""
+  @State private var shade = LibraryColor.orange
   @FocusState private var focused: Bool
   @Environment(\.dismiss) private var dismiss
 
@@ -123,6 +147,24 @@ struct NewFolder: View {
         .textFieldStyle(.roundedBorder).focused($focused)
       Text("Use / for nested folders, such as Work/Reviews.")
         .foregroundStyle(.secondary)
+      HStack(spacing: 9) {
+        Text("Color").foregroundStyle(.secondary)
+        ForEach(LibraryColor.allCases, id: \.self) { option in
+          Button {
+            shade = option
+          } label: {
+            Circle().fill(option.color).frame(width: 22, height: 22)
+              .overlay {
+                if option == shade {
+                  Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                    .shadow(radius: 1)
+                }
+              }
+          }.buttonStyle(.plain).help(option.rawValue.capitalized)
+            .accessibilityLabel(option.rawValue.capitalized).accessibilityAddTraits(
+              option == shade ? .isSelected : [])
+        }
+      }
       let path = Organization.folder(name)
       let exists = path.map { library.folders.contains($0) } ?? false
       if exists { Text("This folder already exists.") }
@@ -130,7 +172,10 @@ struct NewFolder: View {
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("Create") {
-          if library.createFolder(name) { dismiss() }
+          if let path, library.createFolder(path) {
+            library.setColor(shade, for: path)
+            dismiss()
+          }
         }.keyboardShortcut(.defaultAction).disabled(path == nil || exists || library.blocked)
       }
     }.padding(24).frame(width: 380).onAppear { focused = true }

@@ -44,6 +44,21 @@ public enum Search {
     }.map(\.item)
   }
 
+  /// Rank a command label using the same abbreviations as snippet titles.
+  public static func commandScore(_ query: String, in title: String) -> Int {
+    let phrase = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+    guard !phrase.isEmpty else { return 1 }
+    let label = fold(title)
+    let initials = fold(initialsOf(title))
+    var score = label == phrase ? 100 : 0
+    for term in phrase.split(whereSeparator: \.isWhitespace) {
+      let best = max(match(String(term), in: label), initials.hasPrefix(term) ? 70 : 0)
+      guard best > 0 else { return 0 }
+      score += best
+    }
+    return score
+  }
+
   private static func fold(_ text: String) -> String {
     text.folding(
       options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))

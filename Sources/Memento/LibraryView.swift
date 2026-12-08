@@ -71,6 +71,7 @@ struct SnippetNote: View {
 struct LibraryView: View {
   @Bindable var library: Library
   let showPalette: () -> Void
+  let showCommands: () -> Void
   let settings: () -> Void
   @State private var historyItem: Snippet?
   @FocusState private var searching: Bool
@@ -101,6 +102,8 @@ struct LibraryView: View {
             .lineLimit(1)
           Spacer()
           Text(rows.count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+            .contentTransition(.numericText()).animation(
+              reduceMotion ? nil : .smooth(duration: 0.16), value: rows.count)
         }.padding(.horizontal, 19).padding(.top, 19).padding(.bottom, 5)
         List(selection: Binding(get: { item?.id }, set: { library.selected = $0 })) {
           ForEach(rows) { row in
@@ -129,11 +132,26 @@ struct LibraryView: View {
     } detail: {
       Group {
         if let item {
-          Detail(item: item, library: library).id(item.id).transition(.opacity)
+          Detail(item: item, library: library).id(item.id).transition(
+            .asymmetric(insertion: .opacity.combined(with: .offset(y: 5)), removal: .opacity))
         } else if library.blocked {
           ContentUnavailableView(
             "Library unavailable", systemImage: "exclamationmark.triangle",
             description: Text("Check the library file and reopen Memento."))
+        } else if let folder = library.folder, library.query.isEmpty, library.selectedTags.isEmpty,
+          !library.pinnedOnly
+        {
+          ContentUnavailableView {
+            Label {
+              Text("Empty folder")
+            } icon: {
+              Image(systemName: "folder.fill").foregroundStyle(library.folderColor(folder))
+            }
+          } description: {
+            Text("Create a snippet in “\(folder)” or import files with ⌘O.")
+          } actions: {
+            Button("New snippet") { library.newSnippet() }.buttonStyle(.borderedProminent)
+          }
         } else if library.items.isEmpty {
           ContentUnavailableView {
             Label("Your first snippet", systemImage: "square.and.pencil")
@@ -154,10 +172,13 @@ struct LibraryView: View {
           }
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity).animation(
-        reduceMotion ? nil : .easeOut(duration: 0.14), value: item?.id
+        reduceMotion ? nil : .smooth(duration: 0.18), value: item?.id
       )
       .toolbar {
         ToolbarItemGroup {
+          Button(action: showCommands) {
+            Label("Command Palette…", systemImage: "command")
+          }.help("Command Palette (⌘K)")
           Button {
             searching = true
           } label: {
@@ -203,6 +224,7 @@ struct LibraryView: View {
         }
       }
     }
+    .sheet(isPresented: $library.creatingFolder) { NewFolder(library: library) }
     .sheet(item: $historyItem) { item in History(library: library, id: item.id) }
     .sheet(item: $library.editing) { draft in Editor(library: library, draft: draft) }
     .alert(
@@ -218,7 +240,10 @@ struct LibraryView: View {
     } message: { target in
       Text("“\(target.displayTitle)” will be removed from this Mac.")
     }
-    .modifier(Errors(library: library, active: library.editing == nil && historyItem == nil))
+    .modifier(
+      Errors(
+        library: library,
+        active: !library.creatingFolder && library.editing == nil && historyItem == nil))
   }
 }
 
@@ -265,9 +290,7 @@ private struct Detail: View {
                         ?? tag
                     ]
                   } label: {
-                    Text(tag).font(.callout.weight(.medium)).padding(.horizontal, 10).padding(
-                      .vertical, 5
-                    ).background(.quaternary.opacity(0.6), in: Capsule())
+                    TagChip(name: tag)
                   }.buttonStyle(.plain).help("Filter by \(tag)")
                 }
               }
@@ -291,7 +314,11 @@ private struct Detail: View {
       Divider()
       HStack {
         if let folder = item.folder {
-          Label(folder, systemImage: "folder").lineLimit(1).help(folder)
+          Label {
+            Text(folder)
+          } icon: {
+            Image(systemName: "folder.fill").foregroundStyle(library.folderColor(folder))
+          }.lineLimit(1).help(folder)
         } else {
           Text("\(item.body.count.formatted()) characters")
         }

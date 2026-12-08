@@ -99,12 +99,7 @@ struct TagEntry: View {
         Button {
           draft.toggle(tag)
         } label: {
-          HStack(spacing: 5) {
-            Text(tag).lineLimit(1)
-            Image(systemName: "xmark").font(.caption2.bold())
-          }.padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Color.purple.opacity(0.14), in: Capsule())
-            .contentShape(Capsule())
+          TagChip(name: tag, removable: true)
         }.buttonStyle(.plain).help("Remove \(tag)").accessibilityLabel("Remove tag \(tag)")
           .transition(.scale(scale: 0.92).combined(with: .opacity))
       }

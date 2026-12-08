@@ -1,10 +1,25 @@
+import Sparkle
 import SwiftUI
 
 @MainActor final class Session: NSObject, NSApplicationDelegate {
-  let library = Library()
+  let library = Library(preferences: .standard)
   lazy var sync = GitHubSync(library: library)
   private let hotKey = HotKey()
   private lazy var panel = QuickPanel()
+  private(set) var updates: SPUStandardUpdaterController?
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
+    updates = SPUStandardUpdaterController(
+      startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+  }
+  func checkUpdates() {
+    guard let updates else {
+      library.error =
+        "This build uses manual updates. Download the latest matching build from GitHub Releases."
+      return
+    }
+    updates.checkForUpdates(nil)
+  }
   override init() {
     super.init()
     let saved =
@@ -45,6 +60,22 @@ import SwiftUI
   @NSApplicationDelegateAdaptor(Session.self) private var session
   @Environment(\.openWindow) private var openWindow
   @Environment(\.openSettings) private var openSettings
+  @State private var directory: URL?
+  private func importFolder() {
+    openWindow(id: "library")
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.prompt = "Review Files"
+    if panel.runModal() == .OK { directory = panel.url }
+  }
+  private func commands() {
+    NSApp.activate()
+    openWindow(id: "library")
+    CommandPanel.show(
+      library: session.library, quickCopy: session.toggle, settings: { openSettings() },
+      importFolder: importFolder, updates: session.checkUpdates)
+  }
   var body: some Scene {
     Window("Memento", id: "library") {
       VStack(spacing: 0) {
@@ -55,15 +86,32 @@ import SwiftUI
           }.padding(8)
         }
         LibraryView(
-          library: session.library, showPalette: session.toggle, settings: { openSettings() })
+          library: session.library, showPalette: session.toggle, showCommands: commands,
+          settings: { openSettings() })
       }.frame(minWidth: 880, minHeight: 520)
+        .sheet(isPresented: Binding(get: { directory != nil }, set: { if !$0 { directory = nil } }))
+      {
+        if let directory { FolderImportView(library: session.library, directory: directory) }
+      }
     }.defaultSize(width: 1130, height: 680)
       .commands {
+        CommandGroup(after: .appInfo) { Button("Check for Updates…", action: session.checkUpdates) }
+        CommandGroup(after: .toolbar) {
+          Button("Command Palette…", action: commands).keyboardShortcut("k").disabled(
+            session.library.editing != nil)
+        }
         CommandGroup(replacing: .newItem) {
           Button("New Snippet…") {
             openWindow(id: "library")
             session.library.newSnippet()
           }.keyboardShortcut("n").disabled(
+            session.library.blocked || session.library.editing != nil)
+          Button("New Folder…") {
+            openWindow(id: "library")
+            session.library.creatingFolder = true
+          }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(
+            session.library.blocked || session.library.editing != nil)
+          Button("Import Folder…", action: importFolder).disabled(
             session.library.blocked || session.library.editing != nil)
           Divider()
           FileActions(library: session.library)
@@ -96,6 +144,18 @@ import SwiftUI
           } footer: {
             Text("Snippets are stored as plain text on this Mac.")
           }
+          Section("Updates") {
+            if let updates = session.updates {
+              Toggle(
+                "Automatically check for updates",
+                isOn: Binding(
+                  get: { updates.updater.automaticallyChecksForUpdates },
+                  set: { updates.updater.automaticallyChecksForUpdates = $0 }))
+              Button("Check for Updates…", action: session.checkUpdates)
+            } else {
+              Text("This build uses manual updates.")
+            }
+          }
         }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
         SyncSettings(sync: session.sync).tabItem {
           Label("GitHub", systemImage: "arrow.triangle.2.circlepath")
@@ -110,6 +170,8 @@ import SwiftUI
         NSApp.activate()
         openWindow(id: "library")
       }
+      Button("Command Palette…", action: commands)
+      Button("Check for Updates…", action: session.checkUpdates)
       if session.sync.repository != nil {
         Button(session.sync.busy ? "Syncing…" : "Sync Now") {
           Task { await session.sync.sync() }

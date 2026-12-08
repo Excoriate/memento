@@ -267,11 +267,14 @@ private struct Palette: View {
 }
 
 // Let the field editor handle composition, selection and ordinary editing shortcuts.
-private struct SearchInput: NSViewRepresentable {
+struct SearchInput: NSViewRepresentable {
   let query: String
   let changed: (String) -> Void
   let command: (Selector) -> Bool
   let choose: (Int) -> Bool
+  var placeholder = "Search snippets, tags, notes, or text"
+  var label = "Search snippets"
+  var fontSize: CGFloat = 21
   final class Field: NSTextField {
     var choose: ((Int) -> Bool)?
     override func viewDidMoveToWindow() {
@@ -298,9 +301,10 @@ private struct SearchInput: NSViewRepresentable {
     field.stringValue = query
     field.choose = choose
     field.delegate = context.coordinator
-    field.placeholderString = "Search snippets, tags, notes, or text"
-    field.setAccessibilityLabel("Search snippets")
-    field.font = .systemFont(ofSize: 21)
+    field.placeholderAttributedString = NSAttributedString(
+      string: placeholder, attributes: [.foregroundColor: NSColor.secondaryLabelColor])
+    field.setAccessibilityLabel(label)
+    field.font = .systemFont(ofSize: fontSize)
     field.isBezeled = false
     field.drawsBackground = false
     field.focusRingType = .none
