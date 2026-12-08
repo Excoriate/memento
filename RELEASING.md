@@ -36,6 +36,7 @@ Use disposable data. Keep a record of the OS, processor, build, results and any 
 - Open a standalone flowchart and a Markdown snippet with two Mermaid fences. Switch diagrams, zoom and fit. Follow a syntax error with valid input. Check visible labels and arrows in the installed app.
 - Check shortcut reassignment and collision handling. Quit and reopen to verify registration. Check the menu bar and Settings.
 - For live sync use an authorized, disposable GitHub repository. Check the destination warning, cancellation, a round trip, concurrent edits, interrupted writes, deletion review and disconnect. Record which visibility modes and devices you actually exercised. Never put personal data in a test repository.
+- Open Agents from the command palette on first launch. In a disposable account, check setup, repeat setup, conflicts and removal. Start fresh clients and check discovery. Save a synthetic snippet with the packaged CLI while an editor is open. Verify both writes survive reopening and compare raw bytes.
 - Check an upgrade separately. Keep the previous app and a backup until the existing library opens. Recheck Keychain access when the signing identity changes.
 
 ## Optional Developer ID and notarized ZIP

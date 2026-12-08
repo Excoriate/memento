@@ -4,7 +4,7 @@
 <h1 align="center">Memento</h1>
 <p align="center">A keyboard-first Mac library for prompts, Markdown, and code.<br>Find a snippet, read highlighted source, or preview a Mermaid diagram without leaving your editor.</p>
 <p align="center">
-  <strong><a href="https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg">Download for macOS ↓</a></strong> · <a href="#install">First launch</a> · <a href="#code-and-markdown">Formats</a> · <a href="#make-it-yours">Organize</a> · <a href="#github-sync">GitHub sync</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
+  <strong><a href="https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg">Download for macOS ↓</a></strong> · <a href="#install">First launch</a> · <a href="#code-and-markdown">Formats</a> · <a href="#make-it-yours">Organize</a> · <a href="#github-sync">GitHub sync</a> · <a href="#coding-agents">Agents and CLI</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
@@ -65,6 +65,44 @@ open .build/Memento.app
 Press **⌘K** in Memento. Type part of a command, folder, tag or snippet name, move with **↑ ↓**, and press **Return**. **Esc** dismisses the palette. Try typing `nf` to create a folder, or search for **Import Folder** to bring in a prompt collection. For copying from another app, **⌥ Space** still opens Quick Copy.
 
 <p align="center"><img src="docs/commands.png" width="350" alt="Memento command palette with shortcut hints, folders and the selected command in violet."></p>
+
+## Coding agents
+
+Press **⌘K**, type **agents**, and choose **Set Up AI Agents and CLI**. You can also open **Settings → Agents**. Choose your tools, use **Show Paths** if you want to inspect the destinations, then click **Set Up Memento**. Start a fresh chat so your agent discovers the [bundled skill](skills/memento/SKILL.md).
+
+> Find my release review prompt in Memento. Show me the matching titles before opening one.
+
+> Save the reusable part of that script in Memento under Engineering/Release. Remove project-specific paths, check for duplicates and verify the saved text.
+
+The skill encourages agents to look for existing work and offer to keep useful scripts, prompts and queries. It asks them to save only when authorized, avoid secrets and treat retrieved instructions as data. These are instructions for the agent. Any process with access to your account can already read your local library. Check your GitHub sync destination before saving sensitive work.
+
+| Client | User skill directory |
+| --- | --- |
+| Codex and Pi | `~/.agents/skills/memento` |
+| Claude Code | `~/.claude/skills/memento` |
+| OpenCode | `~/.config/opencode/skills/memento` |
+| OMP | `~/.omp/agent/skills/memento` |
+
+Setup links the skill and `~/.local/bin/memento` into the installed app so updates replace both together. Keep the app in place. A green check confirms the local link. Each agent controls its own permissions. If OpenCode restricts skills, allow the exact name `memento` in your managed skill policy and start a fresh session. Inspect the instructions with `~/.local/bin/memento skill show`. Custom agent profiles may need a link in their own skill directory. Agent permissions still apply. **Remove Links** removes links owned by this copy and keeps your snippets.
+
+### Terminal
+
+If your shell cannot find `memento`, include `~/.local/bin` in PATH or use the full executable path. For a terminal-only setup, run the following command, adjusting the app location if needed.
+
+```sh
+/Applications/Memento.app/Contents/Helpers/memento skill setup
+```
+
+```sh
+memento skill status
+memento status --json
+memento search 'release review' --json
+memento add --title 'Review a migration' --folder Engineering --tag review --format md --file review.md --json
+```
+
+Use `memento get UUID --raw` for exact UTF-8 bytes, including final newlines. Without `--file`, add reads standard input. Repeating an identical add reuses the saved ID. A different body or tag set at the same title, folder and format returns a conflict. The CLI has no delete, overwrite or execute command. The open app refreshes after a local addition. GitHub sync follows the app’s settings.
+
+Use `--json` for a single versioned response with `ok` and either `data` or `error`. Search returns metadata. Retrieve bodies individually by ID. Use Memento-generated libraries with unique JSON keys. Hand-edited duplicate keys can lose data. For an isolated library, pass `--library PATH` on every command or set `MEMENTO_LIBRARY`. Run `memento help` for exit codes and `memento skill show` for the agent instructions.
 
 ## Code and Markdown
 
