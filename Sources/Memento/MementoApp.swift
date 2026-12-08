@@ -2,6 +2,7 @@ import SwiftUI
 
 @MainActor final class Session: NSObject, NSApplicationDelegate {
   let library = Library()
+  lazy var sync = GitHubSync(library: library)
   private let hotKey = HotKey()
   private lazy var panel = QuickPanel()
   override init() {
@@ -11,6 +12,12 @@ import SwiftUI
         try? JSONDecoder().decode(Shortcut.self, from: $0)
       } ?? .standard
     register(saved)
+    Task { [sync] in
+      while !Task.isCancelled {
+        await sync.sync(background: true)
+        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+      }
+    }
     if !library.blocked { library.directShortcuts.restore() }
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -63,32 +70,37 @@ import SwiftUI
         }
       }
     Settings {
-      Form {
-        Section {
-          LabeledContent("Global shortcut") {
-            ShortcutRecorder(shortcut: session.library.activeShortcut, onChange: session.register)
+      TabView {
+        Form {
+          Section {
+            LabeledContent("Global shortcut") {
+              ShortcutRecorder(shortcut: session.library.activeShortcut, onChange: session.register)
+            }
+            if let error = session.library.shortcutError { Text(error).foregroundStyle(.red) }
+            Button("Restore Option–Space") { session.register(.standard) }
+          } header: {
+            Text("Quick Copy")
+          } footer: {
+            Text(
+              "Open Quick Copy from any app. Use ↑ and ↓ to select, Return to copy, then ⌘V to paste."
+            )
           }
-          if let error = session.library.shortcutError { Text(error).foregroundStyle(.red) }
-          Button("Restore Option–Space") { session.register(.standard) }
-        } header: {
-          Text("Quick Copy")
-        } footer: {
-          Text(
-            "Open Quick Copy from any app. Use ↑ and ↓ to select, Return to copy, then ⌘V to paste."
-          )
-        }
-        Section {
-          Button("Show snippets in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting([
-              URL.applicationSupportDirectory.appending(path: "Memento/snippets.json")
-            ])
+          Section {
+            Button("Show snippets in Finder") {
+              NSWorkspace.shared.activateFileViewerSelecting([
+                URL.applicationSupportDirectory.appending(path: "Memento/snippets.json")
+              ])
+            }
+          } header: {
+            Text("Library")
+          } footer: {
+            Text("Snippets are stored as plain text on this Mac.")
           }
-        } header: {
-          Text("Library")
-        } footer: {
-          Text("Snippets are stored as plain text on this Mac.")
+        }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
+        SyncSettings(sync: session.sync).tabItem {
+          Label("GitHub", systemImage: "arrow.triangle.2.circlepath")
         }
-      }.formStyle(.grouped).frame(width: 440, height: 310)
+      }.frame(width: 510, height: 470)
     }
     MenuBarExtra {
       Button(
@@ -97,6 +109,12 @@ import SwiftUI
       Button("Open Library") {
         NSApp.activate()
         openWindow(id: "library")
+      }
+      if session.sync.repository != nil {
+        Button(session.sync.busy ? "Syncing…" : "Sync Now") {
+          Task { await session.sync.sync() }
+        }.disabled(session.sync.busy)
+        if let message = session.sync.message { Text(message) }
       }
       SettingsLink { Text("Settings…") }
       Divider()

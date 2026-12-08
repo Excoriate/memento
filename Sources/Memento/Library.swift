@@ -112,9 +112,10 @@ import SwiftUI
     }
     return true
   }
+  // Stable IDs let two new libraries recognize the same examples during their first sync.
   static let examples = [
     Snippet(
-      title: "Review a pull request",
+      id: UUID(uuidString: "359e8797-fd12-43b0-80da-21d11555f4ab")!, title: "Review a pull request",
       body: """
         Review this diff as a maintainer. Start with the change most likely to break a caller.
 
@@ -127,24 +128,78 @@ import SwiftUI
         """, tags: ["Review", "Prompts"], pinned: true, icon: .review, folder: "Engineering/Reviews"
     ),
     Snippet(
-      title: "Trace a bug",
+      id: UUID(uuidString: "e14a4112-b134-4418-9b07-1f7f390cce67")!, title: "Trace a bug",
       body:
         "Trace the failure from input to the first incorrect value. Give me two competing explanations and the cheapest experiment that distinguishes them.",
       tags: ["Debugging", "Prompts"], pinned: true, icon: .debug, folder: "Engineering"),
     Snippet(
+      id: UUID(uuidString: "42f61ca8-ce44-44e7-a49f-992af17be1d2")!,
       title: "Explain unfamiliar code",
       body:
         "Walk me through one real request. Show where data enters, where it changes shape, and where side effects happen. Link each step to the source.",
       tags: ["Prompts"], folder: "Engineering"),
     Snippet(
+      id: UUID(uuidString: "40a2a64a-6284-4020-9ac9-3f341d826150")!,
       title: "Find the busiest files",
       body:
         "git log --since='30 days ago' --name-only --format= | sort | uniq -c | sort -rn | head -20",
       tags: ["Terminal"], icon: .terminal, folder: "Terminal"),
     Snippet(
+      id: UUID(uuidString: "04a3eb8c-9f5d-46ee-b754-5d82f094d41b")!,
       title: "Write a commit message",
       body:
         "Summarize the staged diff in one imperative subject line. In the body, explain the failure that motivated the change and any trade-off a maintainer should know.",
       tags: ["Writing", "Prompts"], icon: .writing, folder: "Engineering"),
+    Snippet(
+      id: UUID(uuidString: "ed4a4301-db66-4432-824d-3bf16a057417")!, title: "groupBy",
+      body: """
+        // Keep the original order within each group.
+        export function groupBy(items, keyOf) {
+          const groups = new Map()
+          for (const item of items) {
+            const key = keyOf(item)
+            if (!groups.has(key)) groups.set(key, [])
+            groups.get(key).push(item)
+          }
+          return groups
+        }
+        """, tags: ["JavaScript", "Collections"], icon: .code, folder: "Engineering/Code",
+      fileExtension: "js",
+      note:
+        "Useful for grouping pull requests by author. Pass pr => pr.author as the second argument."),
+    Snippet(
+      id: UUID(uuidString: "69a7d50c-f2d8-4aae-ae9e-f0454182b6ce")!, title: "Release flow",
+      body: """
+        flowchart LR
+          A[Commit] --> B{Tests pass?}
+          B -->|Yes| C[Publish]
+          B -->|No| D[Fix]
+          D --> A
+        """, tags: ["Mermaid", "Release"], icon: .idea, folder: "Engineering",
+      fileExtension: "mmd"),
+    Snippet(
+      id: UUID(uuidString: "a7ea1fb0-f780-488a-8f71-2386093ac3bb")!, title: "Project labels",
+      body: """
+        locals {
+          labels = {
+            project     = var.project
+            environment = terraform.workspace
+            managed_by  = "terraform"
+          }
+        }
+        """, tags: ["Terraform", "Infrastructure"], icon: .code, folder: "Engineering/Code",
+      fileExtension: "tf"),
+    Snippet(
+      id: UUID(uuidString: "eb4e9a93-d687-4b7a-9185-95f626f5e3bd")!, title: "Release checklist",
+      body: """
+        # Release {{?version}}
+
+        - [ ] Review changes since the last tag
+        - [ ] Run the test suite
+        - [ ] Install the published build on a clean machine
+
+        **Rollback** · Record the last working version.
+        """, tags: ["Markdown", "Release"], icon: .docs, folder: "Engineering",
+      fileExtension: "md", note: "Press Tab in Quick Copy to fill in the version for this release."),
   ]
 }

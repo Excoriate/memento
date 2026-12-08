@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MementoCore
 import XCTest
@@ -11,6 +12,43 @@ final class BackupTests: XCTestCase {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     addTeardownBlock { try FileManager.default.removeItem(at: directory) }
     return directory
+  }
+
+  func testNotesAreSearchableAndBackedUpButStayOutOfClipboardAndFiles() async throws {
+    let dir = try temporaryDirectory()
+    let live = dir.appending(path: "live.json")
+    let backup = dir.appending(path: "backup.json")
+    let exported = dir.appending(path: "demo.js")
+    let item = Snippet(
+      title: "demo", body: "const n = 1;\r\n", fileExtension: "js", note: "Café migration")
+    try SnippetFile(url: live).save([item])
+    let library = Library(url: live)
+    library.query = "demo.js cafe"
+    XCTAssertEqual(library.results, [item])
+    library.query = "demo.js missing"
+    XCTAssertTrue(library.results.isEmpty)
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    XCTAssertTrue(library.copy(item, to: board))
+    XCTAssertEqual(board.string(forType: .string), item.body)
+    try TextFile.write(item, to: exported)
+    XCTAssertEqual(try Data(contentsOf: exported), Data(item.body.utf8))
+    try library.file.export(library.items, to: backup)
+    var changed = item
+    changed.note = "Another project"
+    XCTAssertTrue(library.save(changed))
+    XCTAssertTrue(try XCTUnwrap(library.current).history.isEmpty)
+    XCTAssertEqual(try library.mergeBackup(from: backup), 1)
+    XCTAssertEqual(try library.mergeBackup(from: backup), 0)
+    XCTAssertEqual(
+      Set(Library(url: live).items.compactMap(\.note)), ["Café migration", "Another project"])
+  }
+
+  func testSyncRejectsUnknownRemoteFieldsBeforeRewriting() async throws {
+    let bytes = Data(#"{"version":1,"snippets":[],"futureData":"keep me"}"#.utf8)
+    XCTAssertThrowsError(try GitHubSync.readLibrary(bytes))
+    XCTAssertEqual(
+      try GitHubSync.readLibrary(SnippetFile.encode(Library.examples)), Library.examples)
   }
 
   func testMixedImportNamesBadFileAndCommitsOnlyAfterAllFilesDecode() async throws {

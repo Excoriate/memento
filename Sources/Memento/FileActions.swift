@@ -70,7 +70,7 @@ extension Library {
     let panel = NSSavePanel()
     panel.nameFieldStringValue = "Memento.json"
     panel.allowedContentTypes = [.json]
-    panel.message = "Includes saved snippets and their previous versions in plain text."
+    panel.message = "Includes snippets, notes and previous versions in plain text."
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do { try file.export(items, to: url) } catch { self.error = error.localizedDescription }
   }

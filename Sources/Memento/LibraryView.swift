@@ -53,6 +53,21 @@ struct Row: View {
   }
 }
 
+struct SnippetNote: View {
+  let text: String
+  let query: String
+
+  var body: some View {
+    Label {
+      Text(highlight(text, query: query)).fixedSize(horizontal: false, vertical: true)
+    } icon: {
+      Image(systemName: "note.text")
+    }
+    .font(.callout).foregroundStyle(.secondary)
+    .accessibilityLabel("Note, " + text)
+  }
+}
+
 struct LibraryView: View {
   @Bindable var library: Library
   let showPalette: () -> Void
@@ -123,7 +138,9 @@ struct LibraryView: View {
           ContentUnavailableView {
             Label("Your first snippet", systemImage: "square.and.pencil")
           } description: {
-            Text("Save a prompt or command to bring it back from any app.")
+            Text(
+              "Save a prompt, Markdown, or code. Choose a format for syntax highlighting, or import files with ⌘O."
+            )
           } actions: {
             Button("New snippet") { library.newSnippet() }.buttonStyle(.borderedProminent)
           }
@@ -175,7 +192,7 @@ struct LibraryView: View {
               Button("Duplicate…") {
                 library.editing = Snippet(
                   title: item.title + " copy", body: item.body, tags: item.tags, icon: item.icon,
-                  folder: item.folder, fileExtension: item.fileExtension)
+                  folder: item.folder, fileExtension: item.fileExtension, note: item.note)
               }
               Divider()
               Button("Delete…", role: .destructive) { library.deleting = item }
@@ -256,8 +273,17 @@ private struct Detail: View {
               }
             }.scrollIndicators(.hidden)
           }
+          if let note = item.note {
+            SnippetNote(text: note, query: library.query).textSelection(.enabled)
+          }
           Divider()
-          Text(verbatim: item.body).font(.system(size: 15, design: .monospaced)).lineSpacing(6)
+          Label(Syntax.label(for: item.fileExtension), systemImage: "doc.text").font(.callout)
+            .foregroundStyle(.secondary)
+          DiagramPreview(sources: Diagram.sources(in: item.body, fileExtension: item.fileExtension))
+          Text(Syntax(fileExtension: item.fileExtension).preview(item.body, query: library.query))
+            .font(
+              .system(size: 15, design: .monospaced)
+            ).lineSpacing(6)
             .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(
               horizontal: false, vertical: true)
         }.padding(30)

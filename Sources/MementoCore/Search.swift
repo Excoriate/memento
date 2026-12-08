@@ -15,6 +15,7 @@ public enum Search {
       let folder = item.folder.map(fold)
       let initials = fold(initialsOf(item.title))
       var body: String?
+      var note: String?
       var score = title == phrase ? 100 : title.hasPrefix(phrase) ? 20 : 0
       for term in terms {
         var best = match(term, in: title)
@@ -27,7 +28,11 @@ public enum Search {
         // Require a contiguous body match and only scan it when needed.
         if best == 0 {
           if body == nil { body = fold(item.body) }
-          guard body?.contains(term) == true else { return nil }
+          if body?.contains(term) != true {
+            guard let context = item.note else { return nil }
+            if note == nil { note = fold(context) }
+            guard note?.contains(term) == true else { return nil }
+          }
           best = 10
         }
         score += best

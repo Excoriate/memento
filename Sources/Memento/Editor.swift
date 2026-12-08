@@ -23,6 +23,7 @@ struct Editor: View {
   @State private var tags: String
   @FocusState private var titleFocused: Bool
   @State private var discard = false
+  @State private var showingDiagram = false
   init(library: Library, draft: Snippet) {
     self.library = library
     _draft = State(initialValue: draft)
@@ -46,6 +47,9 @@ struct Editor: View {
         }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Snippet icon").help(
           "Choose an icon")
         TextField("Title", text: $draft.title).font(.title3).focused($titleFocused)
+        if let ext = draft.fileExtension, !ext.isEmpty {
+          Text("." + ext).foregroundStyle(.secondary).help("The format supplies this extension.")
+        }
       }
       HStack {
         TextField(
@@ -82,11 +86,51 @@ struct Editor: View {
         Spacer()
         Text("Use {{?name}} for a field in Remix").font(.caption).foregroundStyle(.secondary)
       }
-      TextEditor(text: $draft.body).font(.system(.body, design: .monospaced))
-        .scrollContentBackground(.hidden).padding(10).background(
+      HStack {
+        Picker("Format", selection: $draft.fileExtension) {
+          Text("Plain text").tag(String?.none)
+          if let ext = library.editing?.fileExtension, !Syntax.pickerExtensions.contains(ext) {
+            Text(Syntax.label(for: ext)).tag(Optional(ext))
+          }
+          Divider()
+          ForEach(Syntax.pickerExtensions, id: \.self) { ext in
+            Text(Syntax.label(for: ext)).tag(Optional(ext))
+          }
+        }.fixedSize().help("Choose syntax highlighting and the suggested export extension")
+        Spacer()
+        let diagrams = Diagram.sources(in: draft.body, fileExtension: draft.fileExtension)
+        if !diagrams.isEmpty {
+          Button {
+            showingDiagram = true
+          } label: {
+            Label("Preview diagram", systemImage: "point.3.connected.trianglepath.dotted")
+          }
+          .popover(isPresented: $showingDiagram) {
+            DiagramPreview(sources: diagrams).padding().frame(width: 580)
+          }
+        }
+        if draft.body.utf8.count > Syntax.byteLimit
+          && Syntax(fileExtension: draft.fileExtension) != .plain
+        {
+          Text("Highlighting paused above 64 KiB").font(.caption).foregroundStyle(.secondary)
+        }
+      }
+      SyntaxEditor(text: $draft.body, syntax: Syntax(fileExtension: draft.fileExtension))
+        .padding(10).background(
           .background, in: RoundedRectangle(cornerRadius: 10)
         ).overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary)).accessibilityLabel(
           "Snippet text")
+      HStack(alignment: .firstTextBaseline) {
+        Label("Note", systemImage: "note.text").foregroundStyle(.secondary)
+        TextField(
+          "Searchable context, excluded from copies",
+          text: Binding(get: { draft.note ?? "" }, set: { draft.note = $0.isEmpty ? nil : $0 }),
+          axis: .vertical
+        ).lineLimit(1...3).accessibilityLabel("Note")
+          .help(
+            "Remember the source, model or reason for using this snippet. Library backups include notes."
+          )
+      }
       HStack {
         Toggle("Pinned", isOn: $draft.pinned)
         Spacer()
@@ -111,7 +155,7 @@ struct Editor: View {
               || draft.body.isEmpty)
       }
     }.textFieldStyle(.roundedBorder).padding(24).frame(
-      minWidth: 480, idealWidth: 560, minHeight: 400, idealHeight: 470
+      minWidth: 480, idealWidth: 560, minHeight: 460, idealHeight: 540
     )
     .onAppear { titleFocused = true }.interactiveDismissDisabled()
     .confirmationDialog("Discard changes?", isPresented: $discard) {

@@ -89,7 +89,6 @@ private struct Palette: View {
   @State private var failed = false
   @State private var remix: Snippet?
   @State private var values: [String: String] = [:]
-  @FocusState private var editingCopy: Bool
   func copy(_ item: Snippet) {
     if library.copy(item) { dismiss() } else { failed = true }
   }
@@ -144,11 +143,10 @@ private struct Palette: View {
             }.frame(height: min(130, CGFloat(fields.count) * 32)).padding(14)
             Divider()
           }
-          TextEditor(text: Binding(get: { remix?.body ?? "" }, set: { remix?.body = $0 }))
-            .font(.system(size: 15, design: .monospaced)).scrollContentBackground(.hidden).padding(
-              14
-            )
-            .accessibilityLabel("Remix text").focused($editingCopy).onAppear { editingCopy = true }
+          SyntaxEditor(
+            text: Binding(get: { remix?.body ?? "" }, set: { remix?.body = $0 }),
+            syntax: Syntax(fileExtension: original.fileExtension), remix: true
+          ).padding(14)
           Divider()
           HStack {
             if failed { Text("Clipboard unavailable").foregroundStyle(.red) }
@@ -216,7 +214,18 @@ private struct Palette: View {
                   ).accessibilityHidden(true)
                   Text(highlight(current.displayTitle, query: picker.query, fuzzy: true)).font(
                     .system(size: 22, weight: .bold, design: .rounded))
-                  Text(highlight(current.body, query: picker.query)).font(
+                  if let note = current.note {
+                    SnippetNote(text: note, query: picker.query).lineLimit(3)
+                  }
+                  Text(Syntax.label(for: current.fileExtension)).font(.caption).foregroundStyle(
+                    .secondary)
+                  DiagramPreview(
+                    sources: Diagram.sources(in: current.body, fileExtension: current.fileExtension)
+                  )
+                  Text(
+                    Syntax(fileExtension: current.fileExtension).preview(
+                      current.body, query: picker.query)
+                  ).font(
                     .system(size: 13, design: .monospaced)
                   ).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
@@ -289,7 +298,7 @@ private struct SearchInput: NSViewRepresentable {
     field.stringValue = query
     field.choose = choose
     field.delegate = context.coordinator
-    field.placeholderString = "Search snippets, tags, or text"
+    field.placeholderString = "Search snippets, tags, notes, or text"
     field.setAccessibilityLabel("Search snippets")
     field.font = .systemFont(ofSize: 21)
     field.isBezeled = false

@@ -60,23 +60,33 @@ public final class SnippetFile {
       baseline = nil
       return nil
     }
+    let items = try Self.decode(data)
+    baseline = data
+    return items
+  }
+
+  public static func decode(_ data: Data) throws -> [Snippet] {
     let library = try JSONDecoder().decode(Library.self, from: data)
     try library.validate()
-    baseline = data
     return library.snippets
   }
 
   public func loadOrCreate(_ initial: [Snippet]) throws -> [Snippet] {
-    try withWriterLock {
+    try Self.withWriterLock(at: url) {
       if let existing = try load() { return existing }
       try replace(with: initial)
       return initial
     }
   }
 
+  /// A point-in-time check. Saves repeat it under the writer lock.
+  public func checkUnchanged() throws {
+    guard try readBytes() == baseline else { throw FileError.changed }
+  }
+
   public func save(_ items: [Snippet]) throws {
-    try withWriterLock {
-      guard try readBytes() == baseline else { throw FileError.changed }
+    try Self.withWriterLock(at: url) {
+      try checkUnchanged()
       try replace(with: items)
     }
   }
@@ -93,23 +103,28 @@ public final class SnippetFile {
 
   public func export(_ items: [Snippet], to destination: URL) throws {
     try checkExportDestination(destination)
-    try encoded(items).write(to: destination, options: .atomic)
+    try Self.encode(items).write(to: destination, options: .atomic)
   }
 
-  private func encoded(_ items: [Snippet]) throws -> Data {
+  static func validate(_ items: [Snippet]) throws {
+    try Library(version: 1, snippets: items).validate()
+  }
+
+  public static func encode(_ items: [Snippet]) throws -> Data {
     let library = Library(version: 1, snippets: items)
     try library.validate()
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try encoder.encode(library)
   }
+
   private func replace(with items: [Snippet]) throws {
-    let data = try encoded(items)
+    let data = try Self.encode(items)
     try data.write(to: url, options: .atomic)
     baseline = data
   }
 
-  private func withWriterLock<T>(_ operation: () throws -> T) throws -> T {
+  public static func withWriterLock<T>(at url: URL, _ operation: () throws -> T) throws -> T {
     try FileManager.default.createDirectory(
       at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700]

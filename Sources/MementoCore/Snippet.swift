@@ -37,6 +37,7 @@ public struct Snippet: Identifiable, Codable, Hashable, Sendable {
   }
   public var title: String
   public var body: String
+  public var note: String?
   public var tags: [String]
   public var folder: String?
   public var fileExtension: String?
@@ -49,8 +50,9 @@ public struct Snippet: Identifiable, Codable, Hashable, Sendable {
   public init(
     id: UUID = UUID(), title: String, body: String,
     tags: [String] = [], pinned: Bool = false, icon: Icon? = nil, folder: String? = nil,
-    fileExtension: String? = nil
+    fileExtension: String? = nil, note: String? = nil
   ) {
+    self.note = note
     self.folder = folder.flatMap(Organization.folder)
     self.fileExtension = fileExtension
     self.icon = icon

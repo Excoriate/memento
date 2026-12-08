@@ -22,6 +22,7 @@ mkdir "$app"
 mkdir -p "$app/Contents/"{MacOS,Resources}
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/Memento.icns "$app/Contents/Resources/"
+cp Sources/Memento/Vendor/* "$app/Contents/Resources/"
 exe="$app/Contents/MacOS/Memento"
 cp "$bin/Memento" "$exe"
 
