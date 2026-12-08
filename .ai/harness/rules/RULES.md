@@ -15,6 +15,7 @@ run the checks in `.github/workflows/ci.yml` and report any omissions.
 
 ```sh
 python3 .ai/harness/project.py --check
+bash scripts/test_harness.sh
 swift format lint --strict --recursive Package.swift Sources Tests
 swift test
 bash scripts/build.sh

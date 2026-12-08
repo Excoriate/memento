@@ -4,6 +4,7 @@ Open `Package.swift` in Xcode or use the command line on macOS with Swift 6. The
 
 ```sh
 python3 .ai/harness/project.py --check
+bash scripts/test_harness.sh
 swift format lint --strict --recursive Package.swift Sources Tests
 swift test
 bash scripts/build.sh

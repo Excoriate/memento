@@ -11,6 +11,7 @@ the executed test count. A filter typo can select zero tests.
 
 | Change | First check | Failure a second check can expose |
 |---|---|---|
+| Agent instructions | `python3 .ai/harness/project.py --check` | Run `bash scripts/test_harness.sh` to exercise drift, missing routes, disabled activation and edit preservation in temporary copies. |
 | Library format | `swift test --filter SnippetFileTests` | Reopen an older fixture. Reject an incompatible file without changing its bytes. |
 | Sync | `swift test --filter SyncMergeTests` | Run `swift test --filter SyncRecoveryTests` to exercise restart after a lost response. |
 | Palette | `swift test --filter PickerTests` | Follow the focus and cancellation exercise in `CONTRIBUTING.md`. |

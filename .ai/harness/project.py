@@ -14,6 +14,15 @@ CARRIERS = {
     ".cursor/rules/harness-core-context.mdc": "---\nalwaysApply: true\n---\n",
     ".agents/rules/harness-core-context.md": "---\ntrigger: always_on\n---\n",
 }
+# Native skill directories from the codebase-harness registry.
+SKILL_DIRS = (
+    ".claude/skills",
+    ".codex/skills",
+    ".cursor/skills",
+    ".omp/skills",
+    ".opencode/skills",
+    ".pi/skills",
+)
 BEGIN = "<!-- THREE_FILE_CORE_PROJECTION_BEGIN -->"
 END = "<!-- THREE_FILE_CORE_PROJECTION_END -->"
 
@@ -65,6 +74,46 @@ def projection():
     return "\n".join([*chunks, END])
 
 
+def render_skill(source, data, marker):
+    front, separator, body = data.decode().partition("\n---\n")
+    if not separator or f"name: {source.stem}" not in front.splitlines() or not body.strip():
+        raise SystemExit(f"Invalid skill metadata or empty body in {source}")
+    digest = hashlib.sha256(data).hexdigest()
+    return (
+        front + separator
+        + marker + "\n"
+        + f"<!-- Canonical payload SHA-256: sha256:{digest} -->\n"
+        + "<!-- Canonical payload begins -->\n"
+        + data.decode()
+    )
+
+
+def skill_copies():
+    sources = sorted((HERE / "skills").glob("cbharness-*.md"))
+    names = {source.stem for source in sources}
+    for directory in SKILL_DIRS:
+        for path in (ROOT / directory).glob("cbharness-*/SKILL.md"):
+            if path.parent.name not in names and "<!-- Centralized skill:" in read(path).decode():
+                raise SystemExit(f"Orphaned native skill: {path}")
+    for source in sources:
+        marker = f"<!-- Centralized skill: {source.relative_to(ROOT)} -->"
+        content = render_skill(source, read(source), marker)
+        for directory in SKILL_DIRS:
+            path = ROOT / directory / source.stem / "SKILL.md"
+            if path.resolve() != path:
+                raise SystemExit(f"Linked skill destination: {path}")
+            if path.exists():
+                current = read(path).decode()
+                if current == content:
+                    continue
+                if marker not in current.splitlines():
+                    raise SystemExit(f"Unmanaged skill destination: {path}")
+                _, boundary, old = current.partition("<!-- Canonical payload begins -->\n")
+                if not boundary or current != render_skill(source, old.encode(), marker):
+                    raise SystemExit(f"Local edits in native skill: {path}")
+            yield path, content
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -87,11 +136,16 @@ def main():
         updated = current[:start] + block + current[end + len(END):]
         if current != updated:
             changes[path] = updated
+    changes.update(skill_copies())
     if args.check and changes:
         raise SystemExit("Stale instructions: " + ", ".join(str(p.relative_to(ROOT)) for p in changes))
+    for path in changes:
+        if path.exists() and path.stat().st_nlink > 1:
+            raise SystemExit(f"Refusing to overwrite hard-linked file: {path}")
     for path, text in changes.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode())
-    print(f"Checked {len(CARRIERS)} instruction files and route targets.")
+    print(f"Checked {len(CARRIERS)} instruction files, route targets and native skills.")
 
 
 if __name__ == "__main__":

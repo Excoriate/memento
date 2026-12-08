@@ -10,7 +10,7 @@ to the stored bytes, clipboard, or packaged app. Check a failure case that
 would distinguish the proposed fix from the current behavior. Report which
 paths you exercised and which still need a Mac, a second device, or credentials.
 <!-- core-end: .ai/harness/AGENTS.md -->
-<!-- core-source: .ai/harness/rules/RULES.md sha256=f49a24a9eeab006b5cb7f2630ec14e4bfbd42b5bbbb879857a13f6c5340e7714 -->
+<!-- core-source: .ai/harness/rules/RULES.md sha256=3619e93812d7c95092209d118e06c5b3624ef197ce12e7185d45cf27ca38b39e -->
 ## Setup and repository structure
 
 Memento is a local snippet library for macOS 14 and later. Use Swift 6 from
@@ -28,6 +28,7 @@ run the checks in `.github/workflows/ci.yml` and report any omissions.
 
 ```sh
 python3 .ai/harness/project.py --check
+bash scripts/test_harness.sh
 swift format lint --strict --recursive Package.swift Sources Tests
 swift test
 bash scripts/build.sh

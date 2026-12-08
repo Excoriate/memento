@@ -11,6 +11,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 .ai/harness/project.py --check
+      - run: bash scripts/test_harness.sh
       - run: swift --version
       - run: swift format lint --strict --recursive Package.swift Sources Tests
       - run: swift test
