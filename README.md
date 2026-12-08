@@ -2,9 +2,9 @@
   <img src="docs/icon.png" width="112" alt="">
 </p>
 <h1 align="center">Memento</h1>
-<p align="center">Keep the prompts, commands, and code you reach for every day.<br>Find one from any Mac app, tweak it for the task, and paste.</p>
+<p align="center">A keyboard-first Mac library for prompts, Markdown, and code.<br>Find a snippet, read highlighted source, or preview a Mermaid diagram without leaving your editor.</p>
 <p align="center">
-  <a href="#install">Install</a> · <a href="#make-it-yours">Organize</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
+  <strong><a href="https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg">Download for macOS ↓</a></strong> · <a href="#install">First launch</a> · <a href="#code-and-markdown">Formats</a> · <a href="#make-it-yours">Organize</a> · <a href="#github-sync">GitHub sync</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   </picture>
 </p>
 
-Try it in your editor. Press **⌥ Space**, type `rvpr` to find **Review a pull request**, then press **Return** and **⌘V**. Five editable examples come with the first launch.
+Try it in your editor. Press **⌥ Space**, type `rvpr` to find **Review a pull request**, then press **Return** and **⌘V**.
 
 For a risky migration, you might want the same review prompt with one extra line.
 
@@ -24,9 +24,28 @@ Press **Tab** to open **Remix**, add that line, then press **⌘ Return** to cop
 
 ## Install
 
-Memento targets macOS 14 or later. Memento is in early development. The first downloadable app is waiting for Apple signing and notarization.
+**[Download Memento.dmg](https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg)** · macOS 14 or later · Apple silicon and Intel · Free under the MIT license
 
-**Build today** with Xcode and its Swift 6 toolchain selected.
+1. Open the disk image. Drag **Memento** into **Applications**, eject the image, then open Memento from Applications. Quit an older copy before replacing it.
+2. The first release is ad hoc signed. Apple has not verified the developer or notarized this build. If macOS blocks first launch because it cannot verify the developer, confirm you downloaded the official release. If you trust it, open **System Settings → Privacy & Security**, find Memento, choose **Open Anyway**, and confirm. This exception applies to Memento. Managed Macs may restrict it. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
+3. Keep Memento running. Press **⌥ Space** from your editor. Change the shortcut in Settings if another app uses it.
+
+<details>
+<summary>Verify the download</summary>
+
+Download `Memento.dmg.sha256` from the [same release](https://github.com/Excoriate/memento/releases/latest). With both files in Downloads, run
+
+```sh
+cd ~/Downloads
+shasum -a 256 -c Memento.dmg.sha256
+```
+
+Expect `Memento.dmg: OK`. If the digest differs or macOS reports damage or malware, stop and check the download.
+
+</details>
+
+<details>
+<summary>Build from source with Xcode and Swift 6</summary>
 
 ```sh
 git clone https://github.com/Excoriate/memento.git
@@ -35,9 +54,45 @@ bash scripts/build.sh
 open .build/Memento.app
 ```
 
-To open it from Spotlight, quit Memento and drag `.build/Memento.app` into Applications. You can open the build directory with `open .build`.
+</details>
 
-**Download from GitHub** once a notarized build is available. Open [Releases](https://github.com/Excoriate/memento/releases), download **Memento.zip**, unzip it, and drag **Memento** to Applications. Open it and keep it running. The stack in the menu bar brings the library back when its window is closed.
+## Code and Markdown
+
+Press **⌘N** and choose a **Format**, or import files with **⌘O**. Try `groupBy.js` and `Release checklist.md` in a fresh library. Memento colors source in the editor, library, and Quick Copy. Markdown stays editable as source. Copy writes plain source text to the clipboard.
+
+| Format | Examples |
+| --- | --- |
+| Text and documentation | Plain text `.txt`, Markdown `.md`, Mermaid `.mmd` and `.mermaid` |
+| Infrastructure and data | Terraform `.tf` and `.tfvars`, HCL `.hcl`, JSON `.json`, YAML `.yaml` and `.yml`, SQL |
+| Web | JavaScript `.js`, TypeScript `.ts`, JSX, TSX, HTML, CSS, XML |
+| Languages and scripts | Swift, Rust `.rs`, Python `.py`, Go, C, C++, Java, Ruby, shell |
+
+Other UTF-8 files open as plain text. Coloring covers the first 4,000 tokens in snippets up to 64 KiB. Larger files remain searchable and editable. The highlighter colors common tokens and keeps the original markup visible.
+
+**Searchable notes.** Record why the snippet works, where you found it, or which model you used. Search those words later from Quick Copy. Notes stay out of pasted text and individual file exports. Full library backups include them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/code-dark.png">
+  <img src="docs/code-light.png" alt="JavaScript snippet with syntax highlighting and a searchable note in Memento.">
+</picture>
+
+## Mermaid diagrams and flowcharts
+
+Open **Release flow.mmd** in a new library, import a Mermaid file, or put a fenced `mermaid` block inside a Markdown snippet. The library and Quick Copy show the diagram alongside its source. While editing, choose **Preview diagram**. Copy always gives you the editable source.
+
+Try this in a new **Mermaid** snippet.
+
+```mermaid
+flowchart LR
+  A[Commit] --> B{Tests pass?}
+  B -->|Yes| C[Publish]
+  B -->|No| D[Fix]
+  D --> A
+```
+
+For Markdown with several diagrams, use the diagram picker. Zoom in or choose **Fit**. Preview links are inactive. Diagrams above 50,000 UTF-16 units keep their source without a preview.
+
+Memento draws diagrams locally using WebKit and the bundled [Mermaid renderer](https://github.com/mermaid-js/mermaid). You can work offline.
 
 ## Make it yours
 
@@ -53,13 +108,24 @@ To open it from Spotlight, quit Memento and drag `.build/Memento.app` into Appli
 
 ## Bring your own files
 
-Use **File → Import Text or Code** (⌘O) to import one or several UTF-8 files. Markdown, shell scripts, configuration, and source code stay literal. Each file becomes an independent snippet. Search by filename or extension, such as `config.py` or `.swift`. **Export Snippet** (⇧⌘E) writes its current text and suggests the original extension. You can choose a different extension in the save dialog.
+Use **File → Import Text or Code** (⌘O) to import one or several UTF-8 files. Markdown, shell scripts, configuration, and source code stay literal. Each file becomes an independent snippet. Search by filename or extension, such as `config.py` or `.swift`. **Export Snippet** (⇧⌘E) writes its current text and suggests the original extension. You can choose a different extension in the save dialog. Use file export for byte-sensitive transfers. Receiving apps may interpret a leading UTF-8 byte order mark when pasting.
 
 **Reusable fields.** Save a prompt such as `Review {{?branch}} for {{?risk area}}`. Press Tab in Quick Copy and fill in the fields above the editor. Copy Remix substitutes each value wherever its marker occurs. Ordinary Return copies the saved text literally.
 
 **Recover a working version.** Open the snippet’s **… → Version History** to inspect and restore up to ten earlier versions of its text. Restoring keeps the current text in history.
 
 **Take the library with you.** Use **File → Back Up Library** to export JSON including folders, tags, pins, icons, and previous versions. **Merge Library Backup** keeps both versions when the same snippet has diverged. Global shortcuts stay on the Mac that registered them. Backups and history can contain text you removed from the current version.
+
+## GitHub sync
+
+Sync is optional. Each connected Mac merges its library with **`memento/snippets.json`** on the default branch of a GitHub.com repository. Changes appear as ordinary Git commits. You can use a public or private repository. **Choose private for personal snippets.** A public repository exposes the whole library, including notes, previous versions, and Git history.
+
+1. Choose a repository where you can commit directly to the default branch. A dedicated private repository with a README is an easy starting point.
+2. [Create a fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) restricted to that repository. Give **Contents** read and write access.
+3. In **Memento → Settings → GitHub**, enter `owner/repository` and the token. Review the destination, visibility, and branch. Confirm to merge both libraries. Memento stores the token in macOS Keychain.
+4. Repeat on each Mac. Choose **Sync Now** from Settings or the menu bar, or enable sync on launch and every five minutes.
+
+You can keep working offline. Simultaneous edits keep both versions. If one device deletes a snippet while another edits it, the edit survives. Deletions and uncertain uploads pause for review. Check Settings if a sync fails. Disconnect and reconnect to change repositories or replace an expired token. Disconnecting leaves local snippets and Git history intact. Keyboard shortcuts stay on each Mac.
 
 ## Keyboard
 
@@ -75,9 +141,9 @@ Use **File → Import Text or Code** (⌘O) to import one or several UTF-8 files
 
 In the library, use **⌘N** to create, **⌘E** to edit, **⌘S** to save, **⌘F** to search, and **⌘ Return** to copy. Remix is temporary. Closing the palette discards its edits.
 
-## What stays on your Mac
+## Storage and privacy
 
-Memento uses SwiftUI, AppKit, and the system pasteboard. It runs locally with zero external package dependencies. It reads the snippets you save and writes plain text to the clipboard when you copy. Your clipboard manager may retain that text.
+Memento uses SwiftUI, AppKit, and the system pasteboard. By default your library stays on this Mac. Enabling GitHub sync sends it to your chosen repository and keeps a local merge snapshot. The app includes the Mermaid renderer for diagrams. See the [renderer license](Sources/Memento/Vendor/Mermaid-LICENSE.txt) and [third-party notices](Sources/Memento/Vendor/Mermaid-NOTICES.txt). It reads the snippets you save and writes plain text to the clipboard when you copy. Your clipboard manager may retain that text.
 
 Settings can reveal the plain-text library at `~/Library/Application Support/Memento/snippets.json`. Quit the app before restoring a backup. Shortcut assignments live in Mac preferences. If another writer changes the file, Memento asks you to reopen it before saving. Keep a copy of any pending edits.
 

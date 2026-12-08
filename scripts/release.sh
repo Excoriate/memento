@@ -3,7 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 identity=${MEMENTO_SIGN_IDENTITY:-}
-if [[ $# != 0 || $identity != "Developer ID Application: "?* ]]; then
+if [[ $# == 1 && $1 == --adhoc ]]; then
+  identity=-
+elif [[ $# != 0 || $identity != "Developer ID Application: "?* ]]; then
+  echo "Usage: bash scripts/release.sh [--adhoc]" >&2
   echo "Set MEMENTO_SIGN_IDENTITY to the full Developer ID Application certificate name. See RELEASING.md." >&2
   exit 2
 fi
@@ -13,9 +16,42 @@ stage=$(mktemp -d "$PWD/.build/release.XXXXXXXX")
 echo "Release workspace: $stage"
 swift test
 bash scripts/build.sh --universal "$stage"
+repo=$PWD
 cd "$stage"
 app=Memento.app
 # Replace the linker's signature only in this newly assembled bundle.
+if [[ $identity == - ]]; then
+  # The linker debug map embeds absolute checkout paths. Strip it before signing.
+  xcrun strip -S "$app/Contents/MacOS/Memento"
+  codesign -f --sign - --timestamp=none "$app"
+  codesign --verify --strict --all-architectures "$app"
+
+  mkdir image candidate mounted
+  mv "$app" image/
+  ln -s /Applications image/Applications
+  cp "$repo/scripts/finder-layout.bin" image/.DS_Store
+  dmg=candidate/Memento.dmg
+  hdiutil create -fs HFS+ -format UDZO -volname "Drag Memento to Applications" \
+    -srcfolder image -nospotlight "$dmg"
+  hdiutil verify "$dmg"
+  hdiutil attach -readonly -nobrowse -mountpoint "$stage/mounted" "$dmg"
+  trap 'hdiutil detach "$stage/mounted"' EXIT
+  [[ $(readlink mounted/Applications) == /Applications ]]
+  cmp image/.DS_Store mounted/.DS_Store
+  diff -r "image/$app" "mounted/$app"
+  codesign --verify --strict --all-architectures "mounted/$app"
+  lipo "mounted/$app/Contents/MacOS/Memento" -verify_arch arm64
+  lipo "mounted/$app/Contents/MacOS/Memento" -verify_arch x86_64
+  hdiutil detach "$stage/mounted"
+  trap - EXIT
+
+  (cd candidate && shasum -a 256 Memento.dmg > Memento.dmg.sha256 &&
+    shasum -a 256 -c Memento.dmg.sha256)
+  mv candidate assets
+  echo "Ad hoc signed, not notarized. Test the download before publishing: $stage/assets"
+  exit 0
+fi
+
 codesign -f --sign "$identity" --options runtime --timestamp "$app"
 codesign --verify --strict --all-architectures "$app"
 codesign --display --verbose=4 "$app"

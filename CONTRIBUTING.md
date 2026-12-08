@@ -14,3 +14,7 @@ Use `swift format --in-place` on files you changed if formatting fails. Include 
 Before changing Quick Copy, put the caret between two markers in a scratch document. Open the palette, change the query after moving the selection, copy, and paste. Check the exact text and caret location. Repeat with zero results and Escape, then with a one-time remix. Verify that reopening the library shows the original. Check shortcut conflicts with a second assignment.
 
 Use disposable text in issues, screenshots, and tests. Keep personal snippets and signing material out of the repository.
+
+## Offline diagrams
+
+The app ships the classic browser build from `mermaid@12.4.1`. To update it, fetch the official npm tarball with `npm pack --ignore-scripts`, verify the registry integrity digest, and copy `dist/mermaid.min.js`, `LICENSE`, and `THIRD_PARTY_NOTICES` into `Sources/Memento/Vendor` under the existing filenames. Update the version here and review license changes. Run the diagram tests and open a flowchart in the packaged app offline. SwiftPM and the app bundle each need the renderer.

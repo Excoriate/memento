@@ -1,43 +1,61 @@
 # Release Memento for macOS
 
-Use a clean checkout of the exact commit you intend to tag. Check that CI passed, set the marketing version and increment the build number in `Resources/Info.plist` before tagging. Record the commit, Xcode and Swift versions with your release notes. The app targets macOS 14 or later on Apple silicon and Intel.
+Use a clean checkout of the commit you intend to tag. Set the marketing version and increment the build number in `Resources/Info.plist` before the final CI run. Wait for **Build and test** to pass on that commit. Record its SHA, the macOS and Xcode versions, and `swift --version` with the release record. Use Xcode with Swift 6. Memento targets macOS 14 or later on Apple silicon and Intel.
 
-## Set up the release Mac
+## Build the public disk image
 
-Install Xcode with a Swift 6 toolchain and select it for command-line builds. Install the **Developer ID Application** certificate and its private key in Keychain. Once per release Mac, save your Apple notarization credentials using the interactive prompts.
+Run this from the repository root on a Mac. No Apple account or certificate is needed. Run one test suite at a time in each login session because the shortcut tests register system-wide keys.
 
 ```sh
-xcrun notarytool store-credentials memento-notary
+bash scripts/release.sh --adhoc
 ```
 
-## Build and wait for Apple
+The script runs the tests, builds both architectures, applies an ad hoc signature and creates a compressed read-only image. It mounts the image, checks the Applications link and Finder layout file, compares the bundled files with the originals and verifies the signature and both architectures. Use only the `assets/` directory printed after success.
 
-Run this from the repository root with your certificate's full name. This command runs the tests, builds both architectures, signs with hardened runtime and a secure timestamp, and uploads a ZIP to Apple.
+The ad hoc signature provides no verified publisher identity or Apple notarization. State that in the release notes and link to the [first-open instructions](README.md#install). Managed Macs may prevent installation.
+
+## Publish and test the download
+
+1. Prepare a draft GitHub Release for `v<marketing-version>` at the tested SHA. Attach **Memento.dmg** and **Memento.dmg.sha256** from the same run. Keep these names stable for download links. Record the SHA-256 digest in the release notes. Disk image metadata can vary between builds. Keep this exact image through publication.
+2. From the repository, use authenticated GitHub CLI access to download the draft to an empty directory. For example, run `gh release download v0.1.0 --pattern 'Memento.dmg*' --dir draft`. Inside that directory run `shasum -a 256 -c Memento.dmg.sha256`. Compare the digest with the original release record too. Stop on any mismatch.
+3. On the available Mac, mount the downloaded image, copy Memento to a fresh install location, eject the image and launch that copy. Confirm the running path so an older installation cannot pass this check. Save a JavaScript snippet, check highlighting, search and copy it, then reopen the app and check persistence. For upgrades, check existing snippets survive replacement.
+4. Publish the tested draft. Download both public assets without credentials via the release links into another empty directory. Repeat the digest and installation checks. Report the exact OS, architecture and scenarios tested, including any gaps for fresh Macs, managed devices and browser quarantine.
+5. For additional first-launch coverage, download in a browser on a clean Mac, drag Memento to Applications in Finder and leave quarantine intact. Follow the [installation guide](README.md#install) if macOS asks for approval. A command-line download may omit quarantine and cannot establish this experience.
+
+If a regression reaches users, restore the previous verified release as latest when available, warn affected users and ship a new version. Keep published files immutable.
+
+## Optional Developer ID and notarized ZIP
+
+For a separate notarized ZIP, install the **Developer ID Application** certificate and private key in Keychain. Store credentials once per Mac with `xcrun notarytool store-credentials memento-notary`. Then run
 
 ```sh
 export MEMENTO_SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)'
 bash scripts/release.sh
 ```
 
-The script prints a unique workspace under `.build/`. Wait for it to finish successfully. Apple must return `Accepted` before the script staples the ticket to the app. It creates a fresh ZIP, extracts it, checks both architectures, verifies the signature and ticket, and runs Gatekeeper and distribution checks.
-
-Keep the submission receipt, log and hashes with the release record. Review any warnings in `notary-log.json`. If submission is interrupted, check Apple's history before retrying. Use the submission ID to retrieve details.
+This path signs with hardened runtime and a secure timestamp. It waits for Apple to accept the submission, staples the ticket and checks the extracted final archive with Gatekeeper. Keep the receipt and review `notary-log.json` for warnings. If interrupted, check the submission before retrying.
 
 ```sh
 xcrun notarytool history --keychain-profile memento-notary
 xcrun notarytool log SUBMISSION_ID --keychain-profile memento-notary
 ```
 
-## Publish the verified download
+Use only `assets/Memento.zip` and `assets/Memento.zip.sha256`. The submission archive predates stapling. Repeat the download checks with the ZIP filenames, extract with Archive Utility and confirm normal first launch. Label the ZIP separately. Its notarization does not cover the ad hoc DMG.
 
-Create a draft GitHub Release tagged `v<marketing-version>` at the tested commit. Attach exactly **Memento.zip** and **Memento.zip.sha256** from that run's `assets/` directory. Keep these names stable for the latest-release download link. The submission ZIP predates stapling.
+## Maintaining the Finder layout
 
-Download both draft assets in a browser on a clean Mac. Keep the ZIP intact for the checksum comparison. In the download directory run
+The image uses `scripts/finder-layout.bin` as its hidden Finder settings file. This keeps desktop automation and Python dependencies out of release builds. To change the layout, run the following Python from the repository root in an isolated environment with `ds-store==1.3.2` and `mac-alias==2.2.4`, then check the resulting image in Finder.
 
-```sh
-shasum -a 256 -c Memento.zip.sha256
+```python
+from ds_store import DSStore
+
+with DSStore.open("scripts/finder-layout.bin", "w+") as layout:
+    layout["."]["vSrn"] = ("long", 1)
+    layout["."]["vstl"] = ("type", b"icnv")
+    layout["."]["bwsp"] = dict(WindowBounds="{{220, 180}, {500, 220}}",
+        ShowToolbar=False, ShowSidebar=False, ShowStatusBar=False, ShowPathbar=False)
+    layout["."]["icvp"] = dict(viewOptionsVersion=1, arrangeBy="none", iconSize=100.0,
+        textSize=14.0, labelOnBottom=True, showIconPreview=True, showItemInfo=False)
+    layout["Memento.app"]["Iloc"] = (125, 92)
+    layout["Applications"]["Iloc"] = (375, 92)
 ```
-
-Compare the digest with your local release record. Extract with Archive Utility, drag Memento to Applications and open it normally with quarantine intact. Save, search and copy a snippet, then reopen the app and check persistence. Record the OS and architecture tested, including macOS 14 and both architectures where available. For upgrades, check existing snippets survive replacement.
-
-Publish the same draft once the checks pass. If a check fails, hold publication and diagnose that exact archive. For a regression after publication, mark the previous verified release as latest and ship the fix under a new version.
