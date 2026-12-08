@@ -24,6 +24,18 @@ The ad hoc signature provides no verified publisher identity or Apple notarizati
 
 If a regression reaches users, restore the previous verified release as latest when available, warn affected users and ship a new version. Keep published files immutable.
 
+## Exercise the installed build
+
+Use disposable data. Keep a record of the OS, processor, build, results and any skipped cases. Run the keyboard checks in [Contributing](CONTRIBUTING.md) with the disk image ejected.
+
+- Start with a fresh library. Find a starter by abbreviation, copy a numbered result, dismiss an empty search and fill a Remix field. Reopen the original and compare its text.
+- Create a pinned JavaScript snippet with a nested folder, two tags and a unique note. Reopen the app, find it by the note and verify that copying excludes the note. Change the body, restore history and check the folder and tag filters.
+- Import Markdown, code and plain text together. Export a file and compare bytes. Back up the library, merge it twice and check for duplicates. Reject malformed data without replacing the library.
+- Open a standalone flowchart and a Markdown snippet with two Mermaid fences. Switch diagrams, zoom and fit. Follow a syntax error with valid input. Check visible labels and arrows in the installed app.
+- Check shortcut reassignment and collision handling. Quit and reopen to verify registration. Check the menu bar and Settings.
+- For live sync use an authorized, disposable GitHub repository. Check the destination warning, cancellation, a round trip, concurrent edits, interrupted writes, deletion review and disconnect. Record which visibility modes and devices you actually exercised. Never put personal data in a test repository.
+- Check an upgrade separately. Keep the previous app and a backup until the existing library opens. Recheck Keychain access when the signing identity changes.
+
 ## Optional Developer ID and notarized ZIP
 
 For a separate notarized ZIP, install the **Developer ID Application** certificate and private key in Keychain. Store credentials once per Mac with `xcrun notarytool store-credentials memento-notary`. Then run
