@@ -27,8 +27,12 @@ Press **Tab** to open **Remix**, add that line, then press **⌘ Return** to cop
 **[Download Memento.dmg](https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg)** · macOS 14 or later · Apple silicon and Intel · Free under the MIT license
 
 1. Open the disk image. Drag **Memento** into **Applications**, eject the image, then open Memento from Applications. Quit an older copy before replacing it.
-2. The first release is ad hoc signed. Apple has not verified the developer or notarized this build. If macOS blocks first launch because it cannot verify the developer, confirm you downloaded the official release. If you trust it, open **System Settings → Privacy & Security**, find Memento, choose **Open Anyway**, and confirm. This exception applies to Memento. Managed Macs may restrict it. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
+2. The public DMG is ad hoc signed. Apple has not verified the developer or notarized this build. If macOS blocks first launch because it cannot verify the developer, confirm you downloaded the official release. If you trust it, open **System Settings → Privacy & Security**, find Memento, choose **Open Anyway**, and confirm. This exception applies to Memento. Managed Macs may restrict it. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
 3. Keep Memento running. Press **⌥ Space** from your editor. Change the shortcut in Settings if another app uses it.
+
+**Already using 0.1?** Install 0.2 once from the disk image. From then on, choose **Memento → Check for Updates…** to download, install and relaunch in the app. Optional automatic checks live in **Settings → General**. Sparkle verifies the feed and download with Memento’s update key. Install in a writable Applications folder and eject the disk image first.
+
+**Syncing multiple Macs?** Upgrade each one before creating empty folders. Older versions cannot open the newer library format that stores those folders. Back up your library before upgrading.
 
 <details>
 <summary>Verify the download</summary>
@@ -55,6 +59,12 @@ open .build/Memento.app
 ```
 
 </details>
+
+## Command palette
+
+Press **⌘K** in Memento. Type part of a command, folder, tag or snippet name, move with **↑ ↓**, and press **Return**. **Esc** dismisses the palette. Try typing `nf` to create a folder, or search for **Import Folder** to bring in a prompt collection. For copying from another app, **⌥ Space** still opens Quick Copy.
+
+<p align="center"><img src="docs/commands.png" width="350" alt="Memento command palette with shortcut hints, folders and the selected command in violet."></p>
 
 ## Code and Markdown
 
@@ -102,11 +112,13 @@ Memento draws diagrams locally using WebKit and the bundled [Mermaid renderer](h
 </picture>
 
 - **Give a favorite its own shortcut.** Select it and click the keyboard in the toolbar. Record a combination including Control or Option. Press it from another app to copy the latest saved version, then paste with ⌘V. Change the palette shortcut separately in Settings.
-- **File by project.** Enter a path such as `Work/Payments` when editing a snippet. Folders appear as you use them and disappear when empty. Selecting a parent includes its children. Control-click a folder to rename or move the whole group.
-- **Tag by purpose.** Add comma-separated tags or choose existing ones. Select several in the sidebar to require all of them. Control-click a tag to rename it, merge it into another, or remove it everywhere.
+- **File by project.** Click **New Folder…** in the sidebar or press **⇧⌘N**. Create a path such as `Work/Payments` before saving your first snippet. These folders stay when empty. Paths inferred only from snippets disappear when the last snippet leaves. Selecting a parent includes its children. Pick a color when creating a folder. Control-click it later to change or reset its color, rename it, or move the group. Folder colors are local to each Mac.
+- **Tag by purpose.** Type a tag and press **Return**. Each name gets a consistent color across Macs. Keep typing to add another, click × to remove one, or paste a comma-separated list. Save also keeps the last unfinished tag. Select several in the sidebar to require all of them. Control-click a tag to rename it, merge it into another, or remove it everywhere.
 - **Find by memory.** Search accepts initials, gaps in titles and tags, folder names, and words inside longer prompts. Try combining a tag with a phrase fragment. Pins rise to the top when the search is empty.
 
 ## Bring your own files
+
+Choose **File → Import Folder…** to review a directory, name the destination and tag the collection together. Memento selects supported text files at the top level and leaves README files unchecked. It skips identical text in the same destination on repeat imports. Changed text becomes a separate snippet. Originals stay untouched. The preview accepts up to 2 MiB per file and 32 MiB total.
 
 Use **File → Import Text or Code** (⌘O) to import one or several UTF-8 files. Markdown, shell scripts, configuration, and source code stay literal. Each file becomes an independent snippet. Search by filename or extension, such as `config.py` or `.swift`. **Export Snippet** (⇧⌘E) writes its current text and suggests the original extension. You can choose a different extension in the save dialog. Use file export for byte-sensitive transfers. Receiving apps may interpret a leading UTF-8 byte order mark when pasting.
 
@@ -143,7 +155,7 @@ In the library, use **⌘N** to create, **⌘E** to edit, **⌘S** to save, **�
 
 ## Storage and privacy
 
-Memento uses SwiftUI, AppKit, and the system pasteboard. By default your library stays on this Mac. Enabling GitHub sync sends it to your chosen repository and keeps a local merge snapshot. The app includes the Mermaid renderer for diagrams. See the [renderer license](Sources/Memento/Vendor/Mermaid-LICENSE.txt) and [third-party notices](Sources/Memento/Vendor/Mermaid-NOTICES.txt). It reads the snippets you save and writes plain text to the clipboard when you copy. Your clipboard manager may retain that text.
+Memento uses SwiftUI, AppKit, and the system pasteboard. Update checks contact GitHub through [Sparkle](https://sparkle-project.org/) and do not send snippets. By default your library stays on this Mac. Enabling GitHub sync sends it to your chosen repository and keeps a local merge snapshot. The app includes the Mermaid renderer for diagrams. See the [renderer license](Sources/Memento/Vendor/Mermaid-LICENSE.txt) and [third-party notices](Sources/Memento/Vendor/Mermaid-NOTICES.txt). It reads the snippets you save and writes plain text to the clipboard when you copy. Your clipboard manager may retain that text.
 
 Settings can reveal the plain-text library at `~/Library/Application Support/Memento/snippets.json`. Quit the app before restoring a backup. Shortcut assignments live in Mac preferences. If another writer changes the file, Memento asks you to reopen it before saving. Keep a copy of any pending edits.
 

@@ -15,6 +15,10 @@ Use `swift format --in-place` on files you changed if formatting fails. Include 
 
 Before changing Quick Copy, put the caret between two markers in a scratch document. Open the palette, change the query after moving the selection, copy, and paste. Check the exact text and caret location. Repeat with zero results and Escape, then with a one-time remix. Verify that reopening the library shows the original. Check shortcut conflicts with a second assignment.
 
+Exercise the full editor with accessibility inspection active. Type two tags, pressing Return after each. Check that the field keeps focus, remove one chip, type a third tag and save with ⌘S. Reopen to check both remaining names. A delegate test alone misses layout stalls when the first chip appears.
+
+Use ⌘K to create an empty nested folder. Restart before adding anything. Check that the folder survives, then import a directory twice and compare the saved bytes and item count. Check Escape, arrow navigation and Return in the command palette with both matching and empty results.
+
 Use disposable text in issues, screenshots, and tests. Keep personal snippets and signing material out of the repository.
 
 ## Offline diagrams
