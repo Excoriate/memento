@@ -6,6 +6,7 @@ import Foundation
 public final class SnippetFile {
   private let url: URL
   private var baseline: Data?
+  public private(set) var folders: [String] = []
 
   public init(url: URL) {
     self.url = url
@@ -14,9 +15,19 @@ public final class SnippetFile {
   private struct Library: Codable {
     let version: Int
     let snippets: [Snippet]
+    let folders: [String]?
+
+    init(snippets: [Snippet], folders: [String] = []) {
+      self.snippets = snippets
+      let paths = Organization.folderPaths(folders)
+      self.folders = paths.isEmpty ? nil : paths
+      version = paths.isEmpty ? 1 : 2
+    }
 
     func validate() throws {
-      guard version == 1 else { throw FileError.unsupportedVersion }
+      guard (version == 1 && folders == nil) || (version == 2 && folders != nil) else {
+        throw FileError.unsupportedVersion
+      }
       guard Set(snippets.map(\.id)).count == snippets.count else {
         throw FileError.duplicateIDs
       }
@@ -57,18 +68,24 @@ public final class SnippetFile {
   /// Only an absent file means first launch. A saved empty library stays empty.
   public func load() throws -> [Snippet]? {
     guard let data = try readBytes() else {
+      folders = []
       baseline = nil
       return nil
     }
-    let items = try Self.decode(data)
+    let library = try Self.decodeLibrary(data)
     baseline = data
-    return items
+    folders = library.folders
+    return library.items
   }
 
   public static func decode(_ data: Data) throws -> [Snippet] {
+    try decodeLibrary(data).items
+  }
+
+  public static func decodeLibrary(_ data: Data) throws -> (items: [Snippet], folders: [String]) {
     let library = try JSONDecoder().decode(Library.self, from: data)
     try library.validate()
-    return library.snippets
+    return (library.snippets, Organization.folderPaths(library.folders ?? []))
   }
 
   public func loadOrCreate(_ initial: [Snippet]) throws -> [Snippet] {
@@ -84,10 +101,10 @@ public final class SnippetFile {
     guard try readBytes() == baseline else { throw FileError.changed }
   }
 
-  public func save(_ items: [Snippet]) throws {
+  public func save(_ items: [Snippet], folders: [String]? = nil) throws {
     try Self.withWriterLock(at: url) {
       try checkUnchanged()
-      try replace(with: items)
+      try replace(with: items, folders: folders ?? self.folders)
     }
   }
 
@@ -103,25 +120,26 @@ public final class SnippetFile {
 
   public func export(_ items: [Snippet], to destination: URL) throws {
     try checkExportDestination(destination)
-    try Self.encode(items).write(to: destination, options: .atomic)
+    try Self.encode(items, folders: folders).write(to: destination, options: .atomic)
   }
 
   static func validate(_ items: [Snippet]) throws {
-    try Library(version: 1, snippets: items).validate()
+    try Library(snippets: items).validate()
   }
 
-  public static func encode(_ items: [Snippet]) throws -> Data {
-    let library = Library(version: 1, snippets: items)
+  public static func encode(_ items: [Snippet], folders: [String] = []) throws -> Data {
+    let library = Library(snippets: items, folders: folders)
     try library.validate()
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try encoder.encode(library)
   }
 
-  private func replace(with items: [Snippet]) throws {
-    let data = try Self.encode(items)
+  private func replace(with items: [Snippet], folders: [String] = []) throws {
+    let data = try Self.encode(items, folders: folders)
     try data.write(to: url, options: .atomic)
     baseline = data
+    self.folders = Organization.folderPaths(folders)
   }
 
   public static func withWriterLock<T>(at url: URL, _ operation: () throws -> T) throws -> T {

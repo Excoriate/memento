@@ -9,11 +9,13 @@ public enum Organization {
     return path.isEmpty ? nil : path
   }
 
-  /// Folders derive from their contents, including ancestors with no direct snippets.
-  public static func folders(in items: [Snippet]) -> [String] {
+  public static func folders(in items: [Snippet], including saved: [String] = []) -> [String] {
+    folderPaths(saved + items.compactMap(\.folder))
+  }
+
+  public static func folderPaths(_ names: [String]) -> [String] {
     var paths = Set<String>()
-    for item in items {
-      guard let path = item.folder.flatMap(folder) else { continue }
+    for path in names.compactMap(folder) {
       var parent = ""
       for component in path.split(separator: "/") {
         parent += (parent.isEmpty ? "" : "/") + component
@@ -39,15 +41,17 @@ public enum Organization {
   /// Replace the selected prefix once. Moving to root keeps each child's relative path.
   public static func moveFolder(_ old: String, to path: String, in items: [Snippet]) -> [Snippet] {
     guard let source = folder(old) else { return items }
-    let destination = folder(path) ?? ""
     return items.map { item in
-      guard let current = item.folder.flatMap(folder), isWithin(current, source) else {
-        return item
-      }
       var moved = item
-      moved.folder = folder(destination + current.dropFirst(source.count))
+      moved.folder = item.folder.flatMap { movedFolder($0, from: source, to: path) }
       return moved
     }
+  }
+
+  public static func movedFolder(_ current: String, from source: String, to path: String) -> String?
+  {
+    guard let normalized = folder(current), isWithin(normalized, source) else { return current }
+    return folder((folder(path) ?? "") + normalized.dropFirst(source.count))
   }
 
   public static func tags(_ raw: String) -> [String] {

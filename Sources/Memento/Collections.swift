@@ -25,19 +25,24 @@ struct Collections: View {
         }
       }
       Section("Folders") {
+        Button {
+          library.creatingFolder = true
+        } label: {
+          Label("New Folder…", systemImage: "folder.badge.plus")
+        }.buttonStyle(.plain).disabled(library.blocked)
         ForEach(library.folders, id: \.self) { path in
           let parts = path.split(separator: "/")
           filter(String(parts.last ?? ""), "folder.fill", library.folder == path, nil) {
             library.folder = library.folder == path ? nil : path
           }.padding(.leading, CGFloat(parts.count - 1) * 12).help(path)
-            .contextMenu { Button("Rename or move folder…") { rename(path, folder: true) } }
+            .contextMenu {
+              Button("Rename or Move Folder…") { rename(path, folder: true) }
+              Button("Remove Folder…") {
+                rename(path, folder: true)
+                replacement = ""
+              }
+            }
         }
-        Button {
-          library.newSnippet()
-        } label: {
-          Label("New in folder…", systemImage: "folder.badge.plus")
-        }.buttonStyle(.plain).foregroundStyle(.secondary).disabled(library.blocked).help(
-          "Create a folder by saving a snippet in it")
       }
       Section("Tags") {
         ForEach(library.tags, id: \.self) { tag in
@@ -54,7 +59,7 @@ struct Collections: View {
           Text(change.folder ? "Move or rename folder" : "Manage tag").font(.title2.bold())
           Text(
             change.folder
-              ? "Move “\(change.name)” and its contents to a folder path. Leave blank to move its contents to the top level."
+              ? "Move “\(change.name)” and its contents to a folder path. Leave blank to remove the folder and move its snippets and subfolders to the top level. Matching paths merge."
               : "Rename “\(change.name)” everywhere. Enter another tag to merge them, or leave blank to remove this tag from all snippets."
           ).fixedSize(horizontal: false, vertical: true)
           TextField(change.folder ? "Folder path" : "Tag", text: $replacement).textFieldStyle(
@@ -62,17 +67,20 @@ struct Collections: View {
           HStack {
             Spacer()
             Button("Cancel") { changing = nil }.keyboardShortcut(.cancelAction)
-            Button(
-              replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !change.folder
-                ? "Remove tag" : "Apply"
-            ) {
-              let next =
-                change.folder
-                ? Organization.moveFolder(change.name, to: replacement, in: library.items)
-                : Organization.renameTag(change.name, to: replacement, in: library.items)
-              if library.store(next) {
-                library.clearFilters()
-                changing = nil
+            let remove =
+              change.folder
+              ? Organization.folder(replacement) == nil
+              : replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let removeTitle = change.folder ? "Remove Folder" : "Remove tag"
+            Button(remove ? removeTitle : "Apply") {
+              if change.folder {
+                if library.moveFolder(change.name, to: replacement) { changing = nil }
+              } else {
+                let next = Organization.renameTag(change.name, to: replacement, in: library.items)
+                if library.store(next) {
+                  library.clearFilters()
+                  changing = nil
+                }
               }
             }.keyboardShortcut(.defaultAction).disabled(!change.folder && replacement.contains(","))
           }
@@ -99,5 +107,33 @@ struct Collections: View {
         }
       }.padding(.vertical, 5).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+struct NewFolder: View {
+  let library: Library
+  @State private var name = ""
+  @FocusState private var focused: Bool
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("New Folder").font(.title2.bold())
+      TextField("Folder name", text: $name)
+        .textFieldStyle(.roundedBorder).focused($focused)
+      Text("Use / for nested folders, such as Work/Reviews.")
+        .foregroundStyle(.secondary)
+      let path = Organization.folder(name)
+      let exists = path.map { library.folders.contains($0) } ?? false
+      if exists { Text("This folder already exists.") }
+      HStack {
+        Spacer()
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Create") {
+          if library.createFolder(name) { dismiss() }
+        }.keyboardShortcut(.defaultAction).disabled(path == nil || exists || library.blocked)
+      }
+    }.padding(24).frame(width: 380).onAppear { focused = true }
+      .modifier(Errors(library: library))
   }
 }

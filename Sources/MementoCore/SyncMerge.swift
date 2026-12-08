@@ -2,6 +2,15 @@ import CryptoKit
 import Foundation
 
 public enum SyncMerge {
+  /// A path present at the last sync survives only if both devices kept it.
+  /// A new descendant recreates its ancestors even if the other device removed them.
+  public static func folders(base: [String], local: [String], remote: [String]) -> [String] {
+    let here = Set(local)
+    let there = Set(remote)
+    let added = here.union(there).subtracting(base)
+    return Organization.folderPaths(Array(added.union(here.intersection(there))))
+  }
+
   /// Keep local order. A deletion wins only when the surviving side is unchanged.
   /// If both sides edited the same snippet, keep the remote edit as a separate snippet.
   public static func merge(base: [Snippet], local: [Snippet], remote: [Snippet]) throws -> [Snippet]

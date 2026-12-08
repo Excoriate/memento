@@ -7,6 +7,39 @@ import XCTest
 
 @MainActor
 final class LibraryTests: XCTestCase {
+  func testCreateMoveAndRemoveFoldersWithoutLosingContents() async throws {
+    let url = try temporaryFile()
+    try SnippetFile(url: url).save([])
+    let stale = Library(url: url)
+    let library = Library(url: url)
+    library.query = "old filter"
+    XCTAssertFalse(library.createFolder(" / "))
+    XCTAssertTrue(library.createFolder(" Work // Empty "))
+    XCTAssertEqual(library.folder, "Work/Empty")
+    XCTAssertEqual(library.query, "")
+    XCTAssertTrue(library.items.isEmpty)
+    XCTAssertEqual(Library(url: url).folders, ["Work", "Work/Empty"])
+    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    XCTAssertEqual(json?["version"] as? Int, 2)
+    XCTAssertFalse(stale.createFolder("Overwrite"))
+    XCTAssertTrue(stale.folders.isEmpty)
+    library.newSnippet()
+    var draft = try XCTUnwrap(library.editing)
+    XCTAssertEqual(draft.folder, "Work/Empty")
+    draft.body = "keep"
+    XCTAssertTrue(library.save(draft))
+    XCTAssertTrue(library.createFolder("Work/Other"))
+    XCTAssertTrue(library.createFolder("Workshop"))
+    XCTAssertTrue(library.moveFolder("Work", to: "Archive/Work"))
+    XCTAssertTrue(library.moveFolder("Archive/Work", to: ""))
+    let reopened = Library(url: url)
+    XCTAssertEqual(reopened.folders, ["Archive", "Empty", "Other", "Workshop"])
+    draft.folder = "Empty"
+    XCTAssertEqual(reopened.items, [draft])
+    XCTAssertTrue(reopened.store([]))
+    XCTAssertEqual(Library(url: url).folders, reopened.folders)
+  }
+
   func testFolderAndTagIntersectionSurvivesSpellingChange() async throws {
     let library = Library(url: try temporaryFile())
     let first = Snippet(title: "First", body: "a", tags: ["Swift", "Review"], folder: "A")

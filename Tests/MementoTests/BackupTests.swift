@@ -14,6 +14,22 @@ final class BackupTests: XCTestCase {
     return directory
   }
 
+  func testFolderOnlyBackupMergesWithLocalPathsAndRejectsFutureRemoteFields() async throws {
+    let dir = try temporaryDirectory()
+    let source = SnippetFile(url: dir.appending(path: "source"))
+    try source.save([], folders: ["Work/New"])
+    let backup = dir.appending(path: "backup")
+    try source.export([], to: backup)
+    let destination = dir.appending(path: "destination")
+    try SnippetFile(url: destination).save([], folders: ["Local"])
+    let library = Library(url: destination)
+    XCTAssertEqual(try library.mergeBackup(from: backup), 0)
+    XCTAssertEqual(try library.mergeBackup(from: backup), 0)
+    XCTAssertEqual(Library(url: destination).folders, ["Local", "Work", "Work/New"])
+    let future = Data(#"{"version":2,"snippets":[],"folders":["Work"],"extra":1}"#.utf8)
+    XCTAssertThrowsError(try GitHubSync.readLibrary(future))
+  }
+
   func testNotesAreSearchableAndBackedUpButStayOutOfClipboardAndFiles() async throws {
     let dir = try temporaryDirectory()
     let live = dir.appending(path: "live.json")
@@ -48,7 +64,7 @@ final class BackupTests: XCTestCase {
     let bytes = Data(#"{"version":1,"snippets":[],"futureData":"keep me"}"#.utf8)
     XCTAssertThrowsError(try GitHubSync.readLibrary(bytes))
     XCTAssertEqual(
-      try GitHubSync.readLibrary(SnippetFile.encode(Library.examples)), Library.examples)
+      try GitHubSync.readLibrary(SnippetFile.encode(Library.examples)).items, Library.examples)
   }
 
   func testMixedImportNamesBadFileAndCommitsOnlyAfterAllFilesDecode() async throws {

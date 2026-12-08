@@ -70,7 +70,7 @@ extension Library {
     let panel = NSSavePanel()
     panel.nameFieldStringValue = "Memento.json"
     panel.allowedContentTypes = [.json]
-    panel.message = "Includes snippets, notes and previous versions in plain text."
+    panel.message = "Includes folders, snippets, notes and previous versions in plain text."
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do { try file.export(items, to: url) } catch { self.error = error.localizedDescription }
   }
@@ -78,19 +78,23 @@ extension Library {
   func importBackup() {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = [.json]
-    panel.message = "Add missing snippets. If two versions differ, keep both."
+    panel.message = "Add missing folders and snippets. If two versions differ, keep both."
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
+      let previousFolders = Set(folders)
       let count = try mergeBackup(from: url)
       let alert = NSAlert()
       alert.messageText = count == 1 ? "Added one snippet" : "Added \(count) snippets"
-      alert.informativeText = "Existing snippets were preserved. Identical versions were skipped."
+      let added = Set(folders).subtracting(previousFolders).count
+      alert.informativeText =
+        "New folders: \(added). Existing snippets were preserved. Identical versions were skipped."
       alert.runModal()
     } catch { self.error = self.error ?? error.localizedDescription }
   }
 
   func mergeBackup(from url: URL) throws -> Int {
-    guard let incoming = try SnippetFile(url: url).load() else {
+    let backup = SnippetFile(url: url)
+    guard let incoming = try backup.load() else {
       throw CocoaError(.fileReadNoSuchFile)
     }
     var ids = Set(items.map(\.id))
@@ -112,8 +116,9 @@ extension Library {
       ids.insert(addition.id)
       existing.insert(bytes)
     }
-    guard !additions.isEmpty else { return 0 }
-    guard store(additions + items) else { throw CocoaError(.fileWriteUnknown) }
+    let paths = Organization.folderPaths(savedFolders + backup.folders)
+    guard !additions.isEmpty || paths != savedFolders else { return 0 }
+    guard store(additions + items, folders: paths) else { throw CocoaError(.fileWriteUnknown) }
     clearFilters()
     selected = additions.first?.id
     return additions.count

@@ -78,6 +78,48 @@ final class SyncRecoveryTests: XCTestCase {
     return (directory, library, sync, api)
   }
 
+  func testFolderOnlySyncSurvivesRestartAndRequiresReviewForRemoval() async throws {
+    let (directory, library, sync, api) = try fixture([])
+    XCTAssertTrue(library.createFolder("Local"))
+    let remote = directory.appending(path: "remote")
+    try SnippetFile.encode([], folders: ["Remote"]).write(to: remote)
+    try await sync.exchange(using: api, background: true)
+    XCTAssertEqual(library.folders, ["Local", "Remote"])
+    XCTAssertEqual(try SnippetFile.decodeLibrary(Data(contentsOf: remote)).folders, library.folders)
+    let reopened = GitHubSync(library: library, directory: directory)
+    let changed = try SnippetFile.encode([], folders: ["Remote"])
+    try changed.write(to: remote)
+    do {
+      try await reopened.exchange(using: api, background: true)
+      XCTFail("Folder removal bypassed review")
+    } catch { XCTAssertTrue(error.localizedDescription.contains("Deletions")) }
+    XCTAssertEqual(try Data(contentsOf: remote), changed)
+    XCTAssertEqual(library.folders, ["Local", "Remote"])
+  }
+
+  func testLostFolderOnlyUploadCannotOverwriteRemoteRevert() async throws {
+    let (directory, library, sync, api) = try fixture([])
+    let remote = directory.appending(path: "remote")
+    let before = try Data(contentsOf: remote)
+    XCTAssertTrue(library.createFolder("Keep"))
+    let interrupt = directory.appending(path: "lose-response")
+    try Data().write(to: interrupt)
+    do {
+      try await sync.exchange(using: api, background: true)
+      XCTFail("The response was lost")
+    } catch { XCTAssertTrue(error.localizedDescription.contains("GitHub")) }
+    XCTAssertEqual(try SnippetFile.decodeLibrary(Data(contentsOf: remote)).folders, ["Keep"])
+    try FileManager.default.removeItem(at: interrupt)
+    try before.write(to: remote)
+    let reopened = GitHubSync(library: library, directory: directory)
+    do {
+      try await reopened.exchange(using: api, background: true)
+      XCTFail("A folder-only divergence bypassed interrupted upload review")
+    } catch { XCTAssertTrue(error.localizedDescription.contains("interrupted")) }
+    XCTAssertEqual(try Data(contentsOf: remote), before)
+    XCTAssertEqual(library.folders, ["Keep"])
+  }
+
   func testLostResponseThenExactRemoteRevertRequiresReviewAfterRestart() async throws {
     let original = Snippet(title: "Note", body: "unchanged")
     let (directory, library, sync, api) = try fixture([original])

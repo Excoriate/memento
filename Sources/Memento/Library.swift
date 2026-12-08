@@ -8,7 +8,30 @@ import SwiftUI
   var query = ""
   var selectedTags: Set<String> = []
   var folder: String?
-  var folders: [String] { Organization.folders(in: items) }
+  var creatingFolder = false
+  private(set) var savedFolders: [String] = []
+  var folders: [String] { Organization.folders(in: items, including: savedFolders) }
+
+  @discardableResult func createFolder(_ name: String) -> Bool {
+    guard let path = Organization.folder(name), store(items, folders: savedFolders + [path]) else {
+      return false
+    }
+    clearFilters()
+    folder = path
+    return true
+  }
+
+  func moveFolder(_ source: String, to destination: String) -> Bool {
+    let paths = savedFolders.compactMap {
+      Organization.movedFolder($0, from: source, to: destination)
+    }
+    let moved = Organization.moveFolder(source, to: destination, in: items)
+    guard store(moved, folders: paths) else { return false }
+    clearFilters()
+    folder = Organization.folder(destination)
+    return true
+  }
+
   func clearFilters() {
     query = ""
     selectedTags = []
@@ -30,6 +53,7 @@ import SwiftUI
     file = SnippetFile(url: url)
     do {
       items = try file.loadOrCreate(Self.examples)
+      savedFolders = file.folders
       selected = results.first?.id
     } catch {
       blocked = true
@@ -56,10 +80,11 @@ import SwiftUI
     let rows = results
     return rows.first { $0.id == selected } ?? rows.first
   }
-  func store(_ next: [Snippet]) -> Bool {
+  func store(_ next: [Snippet], folders paths: [String]? = nil) -> Bool {
     guard !blocked else { return false }
     do {
-      try file.save(next)
+      try file.save(next, folders: paths)
+      savedFolders = file.folders
       items = next
       directShortcuts.keepOnly(Set(next.map(\.id)))
       copied = nil
