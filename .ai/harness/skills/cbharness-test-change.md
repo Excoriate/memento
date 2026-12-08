@@ -1,0 +1,22 @@
+---
+name: cbharness-test-change
+description: Choose a regression check for Memento storage, sync, keyboard or offline preview changes.
+---
+
+# Test a change
+
+Write down what would visibly fail with the previous implementation. Use
+disposable inputs. Run the smallest matching suite with SwiftPM and check
+the executed test count. A filter typo can select zero tests.
+
+| Change | First check | Failure a second check can expose |
+|---|---|---|
+| Library format | `swift test --filter SnippetFileTests` | Reopen an older fixture. Reject an incompatible file without changing its bytes. |
+| Sync | `swift test --filter SyncMergeTests` | Run `swift test --filter SyncRecoveryTests` to exercise restart after a lost response. |
+| Palette | `swift test --filter PickerTests` | Follow the focus and cancellation exercise in `CONTRIBUTING.md`. |
+| Text handling | `swift test --filter TextFileTests` | Round-trip combining marks, invisible Unicode and mixed line endings. Compare UTF-8 bytes. |
+| Preview | `swift test --filter DiagramTests` | Open the staged app offline. Confirm a valid diagram renders and external content stays blocked. |
+
+Use the full checks in `AGENTS.md` before handoff. State the tested build,
+the observed result and any manual path still pending. For a packaged
+release, follow the download checks in `RELEASING.md`.

@@ -2,4 +2,8 @@
 .swiftpm/
 .DS_Store
 .ai/
+!/.ai/
+/.ai/*
+!/.ai/harness/
+.ai/harness/__pycache__/
 xcuserdata/

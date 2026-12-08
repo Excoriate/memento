@@ -3,6 +3,7 @@
 Open `Package.swift` in Xcode or use the command line on macOS with Swift 6. The app uses Apple frameworks and Swift Package Manager. Run the same checks as GitHub from the repository root.
 
 ```sh
+python3 .ai/harness/project.py --check
 swift format lint --strict --recursive Package.swift Sources Tests
 swift test
 bash scripts/build.sh
