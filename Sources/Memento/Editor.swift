@@ -20,14 +20,14 @@ struct Errors: ViewModifier {
 struct Editor: View {
   let library: Library
   @State private var draft: Snippet
-  @State private var tags: String
+  @State private var tags: TagDraft
   @FocusState private var titleFocused: Bool
   @State private var discard = false
   @State private var showingDiagram = false
   init(library: Library, draft: Snippet) {
     self.library = library
     _draft = State(initialValue: draft)
-    _tags = State(initialValue: draft.tags.joined(separator: ", "))
+    _tags = State(initialValue: TagDraft(draft.tags))
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -46,12 +46,15 @@ struct Editor: View {
           Badge(item: draft)
         }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Snippet icon").help(
           "Choose an icon")
-        TextField("Title", text: $draft.title).font(.title3).focused($titleFocused)
+        TextField("Title", text: $draft.title).textFieldStyle(.plain).font(
+          .title3.weight(.semibold)
+        ).focused($titleFocused)
         if let ext = draft.fileExtension, !ext.isEmpty {
           Text("." + ext).foregroundStyle(.secondary).help("The format supplies this extension.")
         }
       }
       HStack {
+        Image(systemName: "folder").foregroundStyle(.secondary).accessibilityHidden(true)
         TextField(
           "Folder, e.g. Engineering/Reviews",
           text: Binding(get: { draft.folder ?? "" }, set: { draft.folder = $0 }))
@@ -60,27 +63,8 @@ struct Editor: View {
           ForEach(library.folders, id: \.self) { path in Button(path) { draft.folder = path } }
         }.fixedSize()
       }
-      HStack {
-        TextField("Tags, separated by commas", text: $tags)
-        Menu("Choose tags") {
-          ForEach(library.tags, id: \.self) { tag in
-            let selected = Organization.tags(tags).contains {
-              Organization.tagKey($0) == Organization.tagKey(tag)
-            }
-            Button {
-              var values = Organization.tags(tags)
-              if selected {
-                values.removeAll { Organization.tagKey($0) == Organization.tagKey(tag) }
-              } else {
-                values.append(tag)
-              }
-              tags = values.joined(separator: ", ")
-            } label: {
-              if selected { Label(tag, systemImage: "checkmark") } else { Text(tag) }
-            }
-          }
-        }.fixedSize().disabled(library.tags.isEmpty)
-      }
+      TagEntry(draft: $tags, choices: library.tags)
+      Divider()
       HStack {
         Text("Snippet").font(.headline)
         Spacer()
@@ -137,7 +121,7 @@ struct Editor: View {
         Button("Cancel") {
           if draft != library.editing
             || library.editing?.body.utf8.elementsEqual(draft.body.utf8) != true
-            || tags != library.editing?.tags.joined(separator: ", ")
+            || tags != TagDraft(draft.tags)
           {
             discard = true
           } else {
@@ -146,7 +130,7 @@ struct Editor: View {
         }.keyboardShortcut(.cancelAction)
         Button("Save") {
           draft.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-          draft.tags = Organization.tags(tags)
+          draft.tags = tags.saved
           draft.folder = Organization.folder(draft.folder ?? "")
           library.save(draft)
         }.keyboardShortcut("s").buttonStyle(.borderedProminent)
