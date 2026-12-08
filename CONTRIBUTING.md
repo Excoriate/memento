@@ -1,0 +1,16 @@
+# Contributing to Memento
+
+Open `Package.swift` in Xcode or use the command line on macOS with Swift 6. The app uses Apple frameworks and Swift Package Manager. Run the same checks as GitHub from the repository root.
+
+```sh
+swift format lint --strict --recursive Package.swift Sources Tests
+swift test
+bash scripts/build.sh
+open .build/Memento.app
+```
+
+Use `swift format --in-place` on files you changed if formatting fails. Include a regression case for behavior changes. For interface changes, include the macOS version, a screenshot, and the keyboard path you exercised.
+
+Before changing Quick Copy, put the caret between two markers in a scratch document. Open the palette, change the query after moving the selection, copy, and paste. Check the exact text and caret location. Repeat with zero results and Escape, then with a one-time remix. Verify that reopening the library shows the original. Check shortcut conflicts with a second assignment.
+
+Use disposable text in issues, screenshots, and tests. Keep personal snippets and signing material out of the repository.

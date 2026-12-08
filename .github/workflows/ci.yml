@@ -1,0 +1,16 @@
+name: macOS
+on: [push, pull_request, merge_group]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Build and test
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift format lint --strict --recursive Package.swift Sources Tests
+      - run: swift test
+      - run: bash scripts/build.sh
