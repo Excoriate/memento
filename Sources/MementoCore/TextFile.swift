@@ -23,7 +23,24 @@ public enum TextFile {
   public static func read(_ url: URL) throws -> Snippet {
     guard url.isFileURL, try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
     else { throw FileError.notFile }
-    let bytes = try Data(contentsOf: url)
+    return try decode(Data(contentsOf: url), named: url)
+  }
+
+  /// A directory can change after enumeration. Check and read the same open file.
+  public static func readForFolderImport(_ url: URL, limit: Int) throws -> Snippet {
+    let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard descriptor >= 0 else { throw FileError.notFile }
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    defer { try? handle.close() }
+    var metadata = stat()
+    guard fstat(descriptor, &metadata) == 0, (metadata.st_mode & S_IFMT) == S_IFREG,
+      metadata.st_size > 0, metadata.st_size <= limit,
+      let bytes = try handle.read(upToCount: limit + 1), bytes.count == metadata.st_size
+    else { throw FileError.notFile }
+    return try decode(bytes, named: url)
+  }
+
+  private static func decode(_ bytes: Data, named url: URL) throws -> Snippet {
     try validate(bytes)
     // Keep an initial BOM as content. Reject any lossy UTF-8 repairs on macOS 14.
     let body = String(decoding: bytes, as: UTF8.self)
