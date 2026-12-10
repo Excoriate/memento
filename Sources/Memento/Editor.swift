@@ -23,6 +23,8 @@ struct Editor: View {
   @State private var tags: TagDraft
   @FocusState private var titleFocused: Bool
   @State private var discard = false
+  @State private var insertion = SyntaxEditor.Insertion()
+  @State private var addingField = false
   @State private var showingDiagram = false
   init(library: Library, draft: Snippet) {
     self.library = library
@@ -65,10 +67,49 @@ struct Editor: View {
       }
       TagEntry(draft: $tags, choices: library.tags)
       Divider()
+      let mode = PromptForm.mode(in: draft.body)
+      let form = PromptForm(snippet: draft)
       HStack {
-        Text("Snippet").font(.headline)
+        Picker(
+          "On use",
+          selection: Binding(
+            get: { mode },
+            set: { choice in
+              draft.body = PromptForm.settingMode(choice, in: draft.body)
+              if choice == .form && draft.fileExtension == nil { draft.fileExtension = "md" }
+            })
+        ) {
+          Text("Detect automatically").tag(PromptForm.Mode.automatic)
+          Text("Fill a form").tag(PromptForm.Mode.form)
+          Text("Copy as text").tag(PromptForm.Mode.plain)
+        }.fixedSize().help(
+          "Explicit choices travel with your snippet as a first-line Markdown comment.")
         Spacer()
-        Text("Use {{?name}} for a field in Remix").font(.caption).foregroundStyle(.secondary)
+        if let form {
+          Text(form.fields.count == 1 ? "1 field" : "\(form.fields.count) fields")
+            .foregroundStyle(.secondary)
+        }
+        if mode == .form {
+          Button {
+            addingField = true
+          } label: {
+            Label("Insert Field", systemImage: "plus.circle")
+          }
+          .popover(isPresented: $addingField) {
+            InsertField { marker in
+              addingField = false
+              insertion.insert(marker)
+            }
+          }
+        }
+      }
+      if mode == .form {
+        Text(
+          form == nil
+            ? "Insert a field at the cursor to make this form fillable."
+            : "Use the same field name twice to fill both places. The first-line comment stays out of the finished prompt."
+        )
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
         Picker("Format", selection: $draft.fileExtension) {
@@ -99,11 +140,13 @@ struct Editor: View {
           Text("Highlighting paused above 64 KiB").font(.caption).foregroundStyle(.secondary)
         }
       }
-      SyntaxEditor(text: $draft.body, syntax: Syntax(fileExtension: draft.fileExtension))
-        .padding(10).background(
-          .background, in: RoundedRectangle(cornerRadius: 10)
-        ).overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary)).accessibilityLabel(
-          "Snippet text")
+      SyntaxEditor(
+        text: $draft.body, syntax: Syntax(fileExtension: draft.fileExtension), insertion: insertion
+      )
+      .padding(10).background(
+        .background, in: RoundedRectangle(cornerRadius: 10)
+      ).overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary)).accessibilityLabel(
+        "Snippet text")
       HStack(alignment: .firstTextBaseline) {
         Label("Note", systemImage: "note.text").foregroundStyle(.secondary)
         TextField(
@@ -140,7 +183,7 @@ struct Editor: View {
         }.keyboardShortcut("s").buttonStyle(.borderedProminent)
           .disabled(
             draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-              || draft.body.isEmpty)
+              || draft.body.isEmpty || (mode == .form && form == nil))
       }
     }.textFieldStyle(.roundedBorder).padding(24).frame(
       minWidth: 480, idealWidth: 560, minHeight: 460, idealHeight: 540
@@ -151,5 +194,28 @@ struct Editor: View {
       Button("Keep editing", role: .cancel) {}
     }
     .modifier(Errors(library: library))
+  }
+}
+
+private struct InsertField: View {
+  let insert: (String) -> Void
+  @State private var name = ""
+  @State private var optional = false
+  @FocusState private var focused: Bool
+  var body: some View {
+    let label = name.trimmingCharacters(in: .whitespaces)
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Insert a field").font(.headline)
+      TextField("Field name", text: $name).focused($focused)
+      Text("Use letters, numbers, spaces, hyphens or underscores.")
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      Toggle("Optional", isOn: $optional)
+      HStack {
+        Spacer()
+        Button("Insert") { insert("{{?" + label + (optional ? "|optional}}" : "}}")) }
+          .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+          .disabled(label.wholeMatch(of: /[\p{L}\p{N}_ -]+/) == nil)
+      }
+    }.padding(16).frame(width: 280).onAppear { focused = true }
   }
 }

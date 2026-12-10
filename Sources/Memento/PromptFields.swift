@@ -1,6 +1,6 @@
 import Foundation
 
-/// Only Remix interprets explicit question markers. Ordinary code braces stay literal.
+/// Legacy Remix substitutes named markers only when explicitly requested.
 enum PromptFields {
   private static var marker: Regex<(Substring, Substring)> { /\{\{\?([\p{L}\p{N}_ -]+)\}\}/ }
   static func names(in text: String) -> [String] {

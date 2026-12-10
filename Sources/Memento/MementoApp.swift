@@ -119,6 +119,11 @@ import SwiftUI
             session.library.newSnippet()
           }.keyboardShortcut("n").disabled(
             session.library.blocked || session.library.editing != nil)
+          Button("New Prompt Form…") {
+            openWindow(id: "library")
+            session.library.newPrompt()
+          }.keyboardShortcut("n", modifiers: [.command, .option]).disabled(
+            session.library.blocked || session.library.editing != nil)
           Button("New Folder…") {
             openWindow(id: "library")
             session.library.creatingFolder = true

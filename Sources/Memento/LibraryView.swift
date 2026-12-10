@@ -34,6 +34,7 @@ struct Badge: View {
 }
 
 struct Row: View {
+  var isForm = false
   let item: Snippet
   var query = ""
   var body: some View {
@@ -45,6 +46,10 @@ struct Row: View {
           .foregroundStyle(.secondary)
       }.lineLimit(1)
       Spacer(minLength: 0)
+      if isForm {
+        Image(systemName: "list.bullet.rectangle").foregroundStyle(.purple)
+          .accessibilityLabel("Prompt form").help("Fill prompt")
+      }
       if item.pinned {
         Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel(
           "Pinned")
@@ -87,7 +92,7 @@ struct LibraryView: View {
           Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
           TextField("Search snippets", text: $library.query).textFieldStyle(.plain).focused(
             $searching
-          ).onSubmit { if let item { _ = library.copy(item) } }
+          ).onSubmit { if let item { _ = library.use(item) } }
           if !library.query.isEmpty {
             Button {
               library.query = ""
@@ -107,8 +112,13 @@ struct LibraryView: View {
         }.padding(.horizontal, 19).padding(.top, 19).padding(.bottom, 5)
         List(selection: Binding(get: { item?.id }, set: { library.selected = $0 })) {
           ForEach(rows) { row in
-            Row(item: row, query: library.query).tag(row.id).contextMenu {
-              Button("Copy") { _ = library.copy(row) }
+            Row(isForm: library.formIDs.contains(row.id), item: row, query: library.query).tag(
+              row.id
+            ).contextMenu {
+              Button(library.formIDs.contains(row.id) ? "Fill Prompt…" : "Copy") {
+                _ = library.use(row)
+              }
+              Button("Copy Source") { _ = library.copy(row) }
               Button("Edit…") { library.edit(id: row.id) }
               Button(row.pinned ? "Unpin" : "Pin") { library.pin(row) }
               Divider()
@@ -185,6 +195,11 @@ struct LibraryView: View {
             Label("Find", systemImage: "magnifyingglass")
           }.keyboardShortcut("f").help("Find (⌘F)")
           Button {
+            library.newPrompt()
+          } label: {
+            Label("New Prompt Form", systemImage: "list.bullet.rectangle.portrait")
+          }.disabled(library.blocked).help("New prompt form (⌥⌘N)")
+          Button {
             library.newSnippet()
           } label: {
             Label("New snippet", systemImage: "plus")
@@ -204,6 +219,7 @@ struct LibraryView: View {
               Label("Edit", systemImage: "square.and.pencil")
             }.keyboardShortcut("e").help("Edit (⌘E)")
             Menu {
+              Button("Copy Source") { _ = library.copy(item) }
               Button("Export Snippet…") { library.exportText(item) }
               Button {
                 historyItem = item
@@ -260,6 +276,7 @@ private struct Detail: View {
   let item: Snippet
   let library: Library
   @Environment(\.accessibilityReduceMotion) var reduced
+  private var isForm: Bool { library.formIDs.contains(item.id) }
   private var confirmed: Bool {
     library.copied == item && library.copied?.body.utf8.elementsEqual(item.body.utf8) == true
   }
@@ -279,6 +296,13 @@ private struct Detail: View {
             .textSelection(
               .enabled
             ).fixedSize(horizontal: false, vertical: true)
+          if isForm {
+            Label(
+              "Prompt form · Fill in the fields to make a one-time copy",
+              systemImage: "list.bullet.rectangle"
+            )
+            .font(.callout.weight(.medium)).foregroundStyle(.purple)
+          }
           if !item.tags.isEmpty {
             ScrollView(.horizontal) {
               HStack {
@@ -324,16 +348,16 @@ private struct Detail: View {
         }
         Spacer()
         Button {
-          _ = library.copy(item)
+          _ = library.use(item)
         } label: {
           Label(
-            confirmed ? "Copied" : "Copy snippet",
-            systemImage: confirmed ? "checkmark" : "doc.on.doc"
+            confirmed ? "Copied" : isForm ? "Fill Prompt…" : "Copy snippet",
+            systemImage: confirmed ? "checkmark" : isForm ? "list.bullet.rectangle" : "doc.on.doc"
           ).contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
           .return, modifiers: .command
-        ).help("Copy snippet (⌘Return)")
+        ).help(isForm ? "Fill prompt (⌘Return)" : "Copy snippet (⌘Return)")
         .animation(reduced ? nil : .snappy, value: confirmed)
 
       }.padding(.horizontal, 28).padding(.vertical, 15)

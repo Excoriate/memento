@@ -65,8 +65,10 @@ final class QuickPanel: NSPanel {
     }
     origin = NSWorkspace.shared.frontmostApplication
     contentView = NSHostingView(
-      rootView: Palette(library: library, dismiss: { [weak self] in self?.finish() })
-        .ignoresSafeArea())
+      rootView: Palette(
+        library: library, origin: origin, dismiss: { [weak self] in self?.finish() }
+      )
+      .ignoresSafeArea())
     if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
       ?? NSScreen.main
     {
@@ -82,6 +84,7 @@ final class QuickPanel: NSPanel {
 
 private struct Palette: View {
   let library: Library
+  let origin: NSRunningApplication?
   let dismiss: () -> Void
   @State private var picker = PickerState()
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -90,7 +93,7 @@ private struct Palette: View {
   @State private var remix: Snippet?
   @State private var values: [String: String] = [:]
   func copy(_ item: Snippet) {
-    if library.copy(item) { dismiss() } else { failed = true }
+    if library.use(item, origin: origin) { dismiss() } else { failed = true }
   }
   func command(_ selector: Selector) -> Bool {
     let rows = Search.results(library.items, query: picker.query)
@@ -98,7 +101,16 @@ private struct Palette: View {
     case #selector(NSResponder.moveDown(_:)): picker.move(1, in: rows)
     case #selector(NSResponder.moveUp(_:)): picker.move(-1, in: rows)
     case #selector(NSResponder.insertTab(_:)):
-      if let i = picker.index(in: rows) { remix = rows[i] }
+      if let i = picker.index(in: rows) {
+        let item = rows[i]
+        if library.formIDs.contains(item.id) {
+          copy(item)
+        } else {
+          var draft = item
+          draft.body = PromptForm.settingMode(.automatic, in: item.body)
+          remix = draft
+        }
+      }
     case #selector(NSResponder.insertNewline(_:)):
       if let i = picker.index(in: rows) { copy(rows[i]) } else { NSSound.beep() }
     case #selector(NSResponder.cancelOperation(_:)): dismiss()
@@ -154,7 +166,7 @@ private struct Palette: View {
             Button("Copy remix   ⌘↩") {
               guard var output = remix else { return }
               output.body = PromptFields.fill(output.body, with: values)
-              copy(output)
+              if library.copy(output) { dismiss() } else { failed = true }
             }.keyboardShortcut(
               .return, modifiers: .command
             ).buttonStyle(.borderedProminent).disabled(original.body.isEmpty)
@@ -186,7 +198,9 @@ private struct Palette: View {
                       copy(item)
                     } label: {
                       HStack {
-                        Row(item: item, query: picker.query)
+                        Row(
+                          isForm: library.formIDs.contains(item.id), item: item, query: picker.query
+                        )
                         if index < 9 { KeyCap(text: "⌘\(index+1)").foregroundStyle(.secondary) }
                       }.padding(.horizontal, 12).padding(.vertical, 4).background(
                         current?.id == item.id ? item.motif.color.opacity(0.19) : .clear,
@@ -234,24 +248,32 @@ private struct Palette: View {
           }.animation(reduced ? nil : .easeOut(duration: 0.12), value: current?.id)
           Divider()
           HStack(spacing: 7) {
+            let isForm = current.map { library.formIDs.contains($0.id) } ?? false
             if failed {
               Text("Clipboard unavailable").foregroundStyle(.red)
             } else if let current {
               Text("\(current.body.count.formatted()) characters").foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
+            if isForm, let current {
+              Button("Copy Source") {
+                if library.copy(current) { dismiss() } else { failed = true }
+              }.keyboardShortcut(.return, modifiers: [.command, .shift])
+            }
             KeyCap(text: "↑↓")
             Text("Select")
-            Button {
-              remix = current
-            } label: {
-              HStack {
-                KeyCap(text: "⇥")
-                Text("Remix")
-              }
-            }.buttonStyle(.plain).disabled(current == nil).help("Edit a one-time copy (Tab)")
+            if !isForm {
+              Button {
+                _ = command(#selector(NSResponder.insertTab(_:)))
+              } label: {
+                HStack {
+                  KeyCap(text: "⇥")
+                  Text("Remix")
+                }
+              }.buttonStyle(.plain).disabled(current == nil).help("Edit a one-time copy (Tab)")
+            }
             KeyCap(text: "↩")
-            Text("Copy")
+            Text(isForm ? "Fill Prompt" : "Copy")
           }.padding(.horizontal, 18).frame(height: 48)
         }
       }

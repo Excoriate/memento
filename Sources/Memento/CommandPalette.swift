@@ -6,7 +6,7 @@ struct PaletteCommand: Identifiable {
   enum AppAction: Hashable { case quickCopy, settings, agents, importFolder, updates }
 
   enum ID: Hashable {
-    case newSnippet, newFolder, all, pinned
+    case newSnippet, newPrompt, newFolder, all, pinned
     case folder(String)
     case tag(String)
     case snippet(UUID)
@@ -15,6 +15,7 @@ struct PaletteCommand: Identifiable {
     @MainActor func apply(to library: Library, open: (AppAction) -> Void) {
       switch self {
       case .newSnippet: library.newSnippet()
+      case .newPrompt: library.newPrompt()
       case .newFolder: library.creatingFolder = true
       case .all: library.clearFilters()
       case .pinned:
@@ -29,6 +30,9 @@ struct PaletteCommand: Identifiable {
       case .snippet(let id):
         library.clearFilters()
         library.selected = id
+        if library.formIDs.contains(id), let item = library.items.first(where: { $0.id == id }) {
+          library.use(item)
+        }
       case .app(let action): open(action)
       }
     }
@@ -46,6 +50,8 @@ struct PaletteCommand: Identifiable {
     if !library.blocked && library.editing == nil && !library.creatingFolder {
       rows += [
         Self(id: .newSnippet, title: "New Snippet", symbol: "square.and.pencil", hint: "⌘N"),
+        Self(
+          id: .newPrompt, title: "New Prompt Form", symbol: "list.bullet.rectangle", hint: "⌥⌘N"),
         Self(id: .newFolder, title: "New Folder", symbol: "folder.badge.plus", hint: "⇧⌘N"),
         Self(id: .app(.importFolder), title: "Import Folder", symbol: "square.and.arrow.down"),
       ]
@@ -79,8 +85,12 @@ struct PaletteCommand: Identifiable {
         positions[title, default: 0] += 1
         detail = "\(positions[title, default: 0])/\(count) · " + detail
       }
+      let form = library.formIDs.contains(item.id)
       rows.append(
-        Self(id: .snippet(item.id), title: title, symbol: item.motif.symbol, detail: detail))
+        Self(
+          id: .snippet(item.id), title: title,
+          symbol: form ? "list.bullet.rectangle" : item.motif.symbol,
+          detail: form ? "Fill · " + detail : detail))
     }
     guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return rows }
     return rows.compactMap { row -> (Self, Int)? in

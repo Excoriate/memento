@@ -66,7 +66,7 @@ import SwiftUI
     guard registrations[id] != nil, let library,
       let item = library.items.first(where: { $0.id == id })
     else { return }
-    if !library.copy(item, to: board) { NSSound.beep() }
+    if !library.use(item, to: board) { NSSound.beep() }
   }
 
   func keepOnly(_ ids: Set<UUID>) {

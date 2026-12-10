@@ -3,7 +3,11 @@ import MementoCore
 import SwiftUI
 
 @MainActor @Observable final class Library {
-  private(set) var items: [Snippet] = []
+  private(set) var items: [Snippet] = [] {
+    didSet { formIDs = Set(items.lazy.filter { PromptForm(snippet: $0) != nil }.map(\.id)) }
+  }
+  // Search and command rows redraw on every keystroke. Classify only when the library changes.
+  private(set) var formIDs: Set<UUID> = []
   var selected: UUID?
   var query = ""
   var selectedTags: Set<String> = []
@@ -202,11 +206,11 @@ import SwiftUI
     editing = Snippet(
       title: "", body: "", tags: selectedTags.sorted(), pinned: pinnedOnly, folder: folder)
   }
-  func copy(_ item: Snippet, to board: NSPasteboard = .general) -> Bool {
+  func copy(_ item: Snippet, text: String? = nil, to board: NSPasteboard = .general) -> Bool {
     feedback?.cancel()
     copied = nil
     board.clearContents()
-    guard board.setString(item.body, forType: .string) else {
+    guard board.setString(text ?? item.body, forType: .string) else {
       error = "Couldn’t write to the clipboard. Try copying again."
       return false
     }

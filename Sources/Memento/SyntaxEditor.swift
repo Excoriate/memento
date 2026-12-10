@@ -4,6 +4,17 @@ struct SyntaxEditor: NSViewRepresentable {
   @Binding var text: String
   let syntax: Syntax
   var remix = false
+  var insertion: Insertion?
+
+  @MainActor final class Insertion {
+    fileprivate weak var field: Field?
+    func insert(_ marker: String) {
+      guard let field else { return }
+      field.window?.makeFirstResponder(field)
+      field.insertPromptField(marker)
+      field.scrollRangeToVisible(field.selectedRange())
+    }
+  }
 
   final class Field: NSTextView {
     var focusOnOpen = false
@@ -14,6 +25,21 @@ struct SyntaxEditor: NSViewRepresentable {
       if focusOnOpen, let window {
         focusOnOpen = false
         window.makeFirstResponder(self)
+      }
+    }
+
+    // Insert Field is available only in explicit forms. A fresh editor starts at
+    // offset zero, inside the mode comment. Keep that line intact even on Select All.
+    func insertPromptField(_ marker: String) {
+      let source = string as NSString
+      let header = source.lineRange(for: NSRange(location: 0, length: 0))
+      let selection = selectedRange()
+      if selection.location < NSMaxRange(header) || !string.contains(where: \.isNewline) {
+        let separator = string.last?.isNewline == true ? "" : "\n"
+        insertText(
+          separator + marker, replacementRange: NSRange(location: source.length, length: 0))
+      } else {
+        insertText(marker, replacementRange: selection)
       }
     }
 
@@ -68,6 +94,7 @@ struct SyntaxEditor: NSViewRepresentable {
     field.setAccessibilityLabel(remix ? "Remix text" : "Snippet text")
     field.focusOnOpen = remix
     field.delegate = context.coordinator
+    insertion?.field = field
     scroll.documentView = field
     return scroll
   }
