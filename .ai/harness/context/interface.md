@@ -12,6 +12,15 @@ in `Sources/MementoCore/Search.swift`. Check `PickerTests`, `ShortcutTests`,
 scratch-document exercise in `CONTRIBUTING.md` to catch focus loss, stale
 selection after filtering and accidental changes to saved text.
 
+## Prompt forms
+
+Follow `Library.use` in `PromptPanel.swift` from each copy gesture. The parser
+in `Sources/MementoCore/PromptForm.swift` derives fields from the saved source.
+`PromptFormView.swift` owns temporary answers. Check `PromptFormTests` and
+`PromptWorkflowTests`, then exercise keyboard focus and the clipboard in the
+packaged app. Compare against hand-written output, including skipped sections.
+Copy Source and CLI retrieval must preserve the original bytes.
+
 ## Editor
 
 Follow `Editor.swift`, `SyntaxEditor.swift`, `Syntax.swift` and `Highlight.swift`

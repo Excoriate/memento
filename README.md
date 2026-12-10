@@ -2,9 +2,9 @@
   <img src="docs/icon.png" width="112" alt="">
 </p>
 <h1 align="center">Memento</h1>
-<p align="center">A keyboard-first Mac library for prompts, Markdown, and code.<br>Find a snippet, read highlighted source, or preview a Mermaid diagram without leaving your editor.</p>
+<p align="center">A keyboard-first Mac library for prompts, Markdown, and code.<br>Fill a reusable prompt, preview the Markdown and paste it into your terminal.</p>
 <p align="center">
-  <strong><a href="https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg">Download for macOS ↓</a></strong> · <a href="#install">First launch</a> · <a href="#code-and-markdown">Formats</a> · <a href="#make-it-yours">Organize</a> · <a href="#github-sync">GitHub sync</a> · <a href="#coding-agents">Agents and CLI</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
+  <strong><a href="https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg">Download for macOS ↓</a></strong> · <a href="#prompt-forms">Prompt forms</a> · <a href="#install">First launch</a> · <a href="#code-and-markdown">Formats</a> · <a href="#make-it-yours">Organize</a> · <a href="#github-sync">GitHub sync</a> · <a href="#coding-agents">Agents and CLI</a> · <a href="#keyboard">Keyboard</a> · <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
@@ -22,6 +22,37 @@ For a risky migration, you might want the same review prompt with one extra line
 
 Press **Tab** to open **Remix**, add that line, then press **⌘ Return** to copy. Your saved prompt is ready for the next review.
 
+## Prompt forms
+
+Keep the instructions you reuse in Markdown. When you need the prompt, Memento asks only for the parts that change.
+
+<p align="center"><img src="docs/forms.png" width="660" alt="The migration prompt asks for a goal, constraints and optional references. Preview and Copy Prompt are available without editing the template."></p>
+
+1. From your terminal, press **⌥ Space**, find the prompt and press **Return**. A shortcut assigned to that snippet opens the same form.
+2. Type or paste into the first field. **Tab** and **⇧ Tab** move between fields. **Return** adds a line. Leave optional sections empty to omit them.
+3. Press **⌘P** to preview the exact Markdown, then **⌘ Return** to copy. Paste with **⌘V** into Claude Code, Codex or any editor. You choose where and when to submit.
+
+**Copy Prompt** leaves the library untouched. Select **Save as new snippet** to keep a separate filled copy alongside the original. Saved copies can sync to GitHub. Closing the form discards unfinished answers. Clipboard managers may retain copied text.
+
+### Make a form
+
+Press **⌥⌘N** in Memento. Give the starter a title, edit the fixed instructions and use **Insert Field** wherever an answer belongs. Reuse a name to ask once and insert the answer in several places. Save with **⌘S**.
+
+The format travels with the file. You can also import this as Markdown.
+
+```markdown
+<!-- memento:form -->
+Review {{?Component}} for compatibility regressions.
+Include a failing example for each finding in {{?Component}}.
+
+## Constraints
+{{?Constraints|optional}}
+```
+
+**Already have task briefs?** Memento recognizes Markdown with at least two distinct headings followed by standalone, multiword hints in square brackets. The first hint is required. Later ones are optional. Empty sections disappear when skipped, and fixed instructions stay in place. Fenced code stays literal. Preview before copying, especially with unusual Markdown.
+
+In **Edit → On use**, choose **Fill a form** for a single heading and hint or named fields. Choose **Copy as text** to opt out of detection. Both choices use a first-line comment that stays out of normal clipboard output. **Copy Source**, export and CLI retrieval preserve the stored file, including that comment. In Quick Copy, **⇧⌘ Return** copies a form’s source directly.
+
 ## Install
 
 **[Download Memento.dmg](https://github.com/Excoriate/memento/releases/latest/download/Memento.dmg)** · macOS 14 or later · Apple silicon and Intel · Free under the MIT license
@@ -30,7 +61,7 @@ Press **Tab** to open **Remix**, add that line, then press **⌘ Return** to cop
 2. The public DMG is ad hoc signed. Apple has not verified the developer or notarized this build. If macOS blocks first launch because it cannot verify the developer, confirm you downloaded the official release. If you trust it, open **System Settings → Privacy & Security**, find Memento, choose **Open Anyway**, and confirm. This exception applies to Memento. Managed Macs may restrict it. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
 3. Keep Memento running. Press **⌥ Space** from your editor. Change the shortcut in Settings if another app uses it.
 
-**Already using 0.1?** Install 0.2 once from the disk image. From then on, choose **Memento → Check for Updates…** to download, install and relaunch in the app. Optional automatic checks live in **Settings → General**. Sparkle verifies the feed and download with Memento’s update key. Install in a writable Applications folder and eject the disk image first.
+**Already using 0.1?** Install the latest version once from the disk image. From then on, choose **Memento → Check for Updates…** to download, install and relaunch in the app. Optional automatic checks live in **Settings → General**. Sparkle verifies the feed and download with Memento’s update key. Install in a writable Applications folder and eject the disk image first.
 
 **Syncing multiple Macs?** Upgrade each one before creating empty folders. Older versions cannot open the newer library format that stores those folders. Back up your library before upgrading.
 
@@ -160,7 +191,7 @@ Choose **File → Import Folder…** to review a directory, name the destination
 
 Use **File → Import Text or Code** (⌘O) to import one or several UTF-8 files. Markdown, shell scripts, configuration, and source code stay literal. Each file becomes an independent snippet. Search by filename or extension, such as `config.py` or `.swift`. **Export Snippet** (⇧⌘E) writes its current text and suggests the original extension. You can choose a different extension in the save dialog. Use file export for byte-sensitive transfers. Receiving apps may interpret a leading UTF-8 byte order mark when pasting.
 
-**Reusable fields.** Save a prompt such as `Review {{?branch}} for {{?risk area}}`. Press Tab in Quick Copy and fill in the fields above the editor. Copy Remix substitutes each value wherever its marker occurs. Ordinary Return copies the saved text literally.
+**One-off Remix fields.** Without a form directive or detected task brief, save a prompt such as `Review {{?branch}} for {{?risk area}}`. Press Tab in Quick Copy and fill in the fields above the editor. Copy Remix substitutes each value wherever its marker occurs. Ordinary Return copies the saved text literally.
 
 **Recover a working version.** Open the snippet’s **… → Version History** to inspect and restore up to ten earlier versions of its text. Restoring keeps the current text in history.
 
@@ -183,13 +214,13 @@ You can keep working offline. Simultaneous edits keep both versions. If one devi
 | --- | --- |
 | ⌥ Space | Open or close Quick Copy from any app |
 | ↑ / ↓ | Preview another result |
-| Return | Copy the selection and dismiss |
-| ⌘1 … ⌘9 | Copy a numbered result |
-| Tab | Remix the selected snippet |
-| ⌘ Return | Copy the edited remix |
+| Return | Open a prompt form or copy ordinary text |
+| ⌘1 … ⌘9 | Use a numbered result (fill or copy) |
+| Tab | Open the form or remix an ordinary snippet |
+| ⌘ Return | Copy the filled prompt or edited remix |
 | Esc | Go back from Remix or dismiss the picker |
 
-In the library, use **⌘N** to create, **⌘E** to edit, **⌘S** to save, **⌘F** to search, and **⌘ Return** to copy. Remix is temporary. Closing the palette discards its edits.
+In the library, use **⌘N** to create, **⌘E** to edit, **⌘S** to save, **⌘F** to search, and **⌘ Return** to fill or copy. Remix is temporary. Closing the palette discards its edits.
 
 ## Storage and privacy
 
