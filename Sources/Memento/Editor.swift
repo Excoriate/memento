@@ -50,7 +50,7 @@ struct Editor: View {
           "Choose an icon")
         TextField("Title", text: $draft.title).textFieldStyle(.plain).font(
           .title3.weight(.semibold)
-        ).focused($titleFocused)
+        ).focused($titleFocused).disabled(addingField)
         if let ext = draft.fileExtension, !ext.isEmpty {
           Text("." + ext).foregroundStyle(.secondary).help("The format supplies this extension.")
         }
@@ -82,7 +82,7 @@ struct Editor: View {
           Text("Detect automatically").tag(PromptForm.Mode.automatic)
           Text("Fill a form").tag(PromptForm.Mode.form)
           Text("Copy as text").tag(PromptForm.Mode.plain)
-        }.fixedSize().help(
+        }.onChange(of: mode) { addingField = false }.fixedSize().help(
           "Explicit choices travel with your snippet as a first-line Markdown comment.")
         Spacer()
         if let form {
@@ -91,19 +91,20 @@ struct Editor: View {
         }
         if mode == .form {
           Button {
-            addingField = true
+            addingField.toggle()
           } label: {
-            Label("Insert Field", systemImage: "plus.circle")
-          }
-          .popover(isPresented: $addingField) {
-            InsertField { marker in
-              addingField = false
-              insertion.insert(marker)
-            }
+            Label(
+              addingField ? "Cancel Field" : "Insert Field",
+              systemImage: addingField ? "xmark.circle" : "plus.circle")
           }
         }
       }
-      if mode == .form {
+      if mode == .form && addingField {
+        InsertField { marker in
+          insertion.insert(marker)
+          addingField = false
+        }
+      } else if mode == .form {
         Text(
           form == nil
             ? "Insert a field at the cursor to make this form fillable."
@@ -162,6 +163,10 @@ struct Editor: View {
         Toggle("Pinned", isOn: $draft.pinned)
         Spacer()
         Button("Cancel") {
+          if addingField {
+            addingField = false
+            return
+          }
           if !Library.identical(draft, library.editing)
             || tags != TagDraft(draft.tags)
           {
@@ -183,7 +188,7 @@ struct Editor: View {
         }.keyboardShortcut("s").buttonStyle(.borderedProminent)
           .disabled(
             draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-              || draft.body.isEmpty || (mode == .form && form == nil))
+              || addingField || draft.body.isEmpty || (mode == .form && form == nil))
       }
     }.textFieldStyle(.roundedBorder).padding(24).frame(
       minWidth: 480, idealWidth: 560, minHeight: 460, idealHeight: 540
@@ -204,18 +209,23 @@ private struct InsertField: View {
   @FocusState private var focused: Bool
   var body: some View {
     let label = name.trimmingCharacters(in: .whitespaces)
-    VStack(alignment: .leading, spacing: 12) {
-      Text("Insert a field").font(.headline)
-      TextField("Field name", text: $name).focused($focused)
-      Text("Use letters, numbers, spaces, hyphens or underscores.")
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      Toggle("Optional", isOn: $optional)
+    let valid = label.wholeMatch(of: /[\p{L}\p{N}_ -]+/) != nil
+    VStack(alignment: .leading, spacing: 4) {
       HStack {
-        Spacer()
-        Button("Insert") { insert("{{?" + label + (optional ? "|optional}}" : "}}")) }
-          .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-          .disabled(label.wholeMatch(of: /[\p{L}\p{N}_ -]+/) == nil)
+        TextField("Field name", text: $name).focused($focused)
+          .onSubmit { if valid { submit(label) } }
+        Toggle("Optional", isOn: $optional)
+        Button("Insert") { submit(label) }.buttonStyle(.borderedProminent).disabled(!valid)
       }
-    }.padding(16).frame(width: 280).onAppear { focused = true }
+      Text("Use letters, numbers, spaces, hyphens or underscores.")
+        .font(.caption).foregroundStyle(.secondary)
+    }.task {
+      await Task.yield()
+      focused = true
+    }
+  }
+
+  private func submit(_ label: String) {
+    insert("{{?" + label + (optional ? "|optional}}" : "}}"))
   }
 }

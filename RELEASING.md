@@ -31,6 +31,7 @@ If a regression reaches users, restore the previous verified release as latest w
 Use disposable data. Keep a record of the OS, processor, build, results and any skipped cases. Run the keyboard checks in [Contributing](CONTRIBUTING.md) with the disk image ejected.
 
 - Start with a fresh library. Find a starter by abbreviation, copy a numbered result, dismiss an empty search and fill a Remix field. Reopen the original and compare its text.
+- Create a prompt with ⌥⌘N. Type a title, click Insert Field and immediately type a name. Save and reopen. Check that the title is unchanged and the marker appears in the same record. With Insert Field open, remove the mode comment manually and check that Save becomes available for valid text.
 - Open a Markdown form from Quick Copy. Cancel with a sentinel on the clipboard, reopen, enter multiline text, skip an optional section and compare Preview and clipboard against hand-written output. Repeat with Save as new snippet and verify both records after relaunch. Check Copy Source separately.
 - Create a pinned JavaScript snippet with a nested folder, two tags and a unique note. Reopen the app, find it by the note and verify that copying excludes the note. Change the body, restore history and check the folder and tag filters.
 - Import Markdown, code and plain text together. Export a file and compare bytes. Back up the library, merge it twice and check for duplicates. Reject malformed data without replacing the library.
